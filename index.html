@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Treino de acordes</title>
+<title>Treino de piano</title>
 <style>
-  :root { --bg: #14161a; --ink: #f1efe9; --dim: #979ba5; --line: #2c3038; --ok: #7fd18b; --bad: #f0a860; }
+  :root { --bg: #14161a; --ink: #f1efe9; --dim: #979ba5; --line: #2c3038; --ok: #7fd18b; --bad: #f0a860; --wrong: #ff6b63; }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   body { margin: 0; min-height: 100dvh; background: var(--bg); color: var(--ink); font: 18px/1.45 system-ui, sans-serif; }
@@ -14,16 +14,27 @@
   h1 { font-size: 1.6rem; margin: 0 0 12px; }
   p { margin: 0 0 12px; }
   .dim { color: var(--dim); }
-  .stage { flex: 1; display: grid; place-content: center; text-align: center; }
-  #chord { font-size: clamp(8rem, 45vw, 16rem); font-weight: 700; line-height: 1; transition: color .15s; }
-  #chord.ok { color: var(--ok); }
-  #notes { font-size: 1.5rem; color: var(--dim); margin-top: 12px; }
+  fieldset { border: 0; margin: 0 0 16px; padding: 0; }
+  legend { padding: 0; margin-bottom: 8px; color: var(--dim); }
+  .choice { display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 8px 14px; margin-bottom: 8px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+  .choice:has(input:checked) { border-color: var(--ink); }
+  .choice:has(input:focus-visible) { outline: 3px solid var(--ok); outline-offset: 2px; }
+  .choice input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--ok); }
+  .choice small { display: block; color: var(--dim); font-size: .85rem; line-height: 1.3; }
+  .stage { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 12px 0; }
+  #title { font-size: clamp(8rem, 45vw, 16rem); font-weight: 700; line-height: 1; transition: color .15s; }
+  #staff { width: 100%; color: var(--ink); transition: color .15s; }
+  #staff svg { display: block; width: 100%; height: auto; max-height: 55dvh; }
+  .stage.ok #title, .stage.ok #staff { color: var(--ok); }
+  #detail { font-size: 1.5rem; color: var(--dim); margin-top: 12px; min-height: 3.6rem; }
+  #detail.wrong { color: var(--wrong); font-size: 2.5rem; font-weight: 600; }
   .status { display: flex; justify-content: space-between; gap: 16px; font-variant-numeric: tabular-nums; }
   .meter { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin: 10px 0 20px; }
   #level { height: 100%; width: 100%; background: var(--dim); transform: scaleX(0); transform-origin: left; }
   #level.open { background: var(--ok); }
-  .actions { display: flex; gap: 12px; margin-top: auto; }
-  button { flex: 1; min-height: 56px; padding: 8px 16px; border: 1px solid var(--line); border-radius: 10px; background: none; color: inherit; font: inherit; cursor: pointer; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: auto; }
+  button { flex: 1; min-width: 140px; min-height: 56px; padding: 8px 16px; border: 1px solid var(--line); border-radius: 10px; background: none; color: inherit; font: inherit; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
   button.main { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 600; }
   button:focus-visible { outline: 3px solid var(--ok); outline-offset: 2px; }
   pre { font: 16px/1.6 ui-monospace, monospace; white-space: pre-wrap; margin: 0 0 24px; }
@@ -33,9 +44,21 @@
 <body>
 <main>
   <section id="intro">
-    <h1>Treino de acordes</h1>
-    <p>Aparece um acorde. Toca-o e segura até mudar.</p>
+    <h1>Treino de piano</h1>
+    <p>Aparece o que tocar. Toca e segura até mudar.</p>
     <p class="dim">Desliga os Styles e não uses o pedal. Quando carregares em Começar, fica um segundo em silêncio.</p>
+    <fieldset>
+      <legend>Nível</legend>
+      <label class="choice"><input type="radio" name="level" value="notes" checked><span>1. Encontrar a tecla<small>Uma tecla branca de cada vez</small></span></label>
+      <label class="choice"><input type="radio" name="level" value="hand"><span>2. Colocar a mão<small>Um dedo numa tecla, depois mais três sem mexer a mão</small></span></label>
+      <label class="choice"><input type="radio" name="level" value="chords"><span>3. Acordes<small>C, G, Am e F</small></span></label>
+    </fieldset>
+    <fieldset id="views">
+      <legend>Como aparece a tecla</legend>
+      <label class="choice"><input type="radio" name="view" value="letter" checked><span>Letra</span></label>
+      <label class="choice"><input type="radio" name="view" value="treble"><span>Clave de sol</span></label>
+      <label class="choice"><input type="radio" name="view" value="bass"><span>Clave de fá</span></label>
+    </fieldset>
     <p id="error" role="alert"></p>
     <div class="actions"><button class="main" id="start">Começar</button></div>
   </section>
@@ -43,7 +66,11 @@
   <section id="play" hidden>
     <div class="status"><span>Ouço: <strong id="heard">–</strong></span><span id="last" class="dim"></span></div>
     <div class="meter"><div id="level"></div></div>
-    <div class="stage"><div id="chord">…</div><div id="notes">Silêncio</div></div>
+    <div class="stage" id="stage">
+      <div id="title">…</div>
+      <div id="staff" hidden></div>
+      <div id="detail">Silêncio</div>
+    </div>
     <div class="actions">
       <button id="skip">Toquei e não apanhou</button>
       <button id="finish">Terminar</button>
@@ -53,100 +80,187 @@
   <section id="result" hidden>
     <h1>Resultado</h1>
     <pre id="report"></pre>
-    <div class="actions"><button id="copy">Copiar</button><button class="main" id="again">Outra vez</button></div>
+    <div class="actions">
+      <button id="copy">Copiar</button>
+      <button id="menu">Voltar ao início</button>
+      <button class="main" id="again">Outra vez</button>
+    </div>
   </section>
 </main>
 <script type="module">
-import { createMicSource } from './mic-source.js';
-import { createDrill, summarise } from './drill.js';
+import { createMicSource, MutedMicrophoneError } from './mic-source.js';
+import { chromaFromSpectrum, matchChord, matchNote } from './detector.js';
+import { createDrill } from './drill.js';
+import { LEVELS } from './levels.js';
+import { reportText, seconds, wrongKeyText } from './report.js';
+import { CLEF_NAMES, renderStaff } from './staff.js';
 
-const NOTES = { C: 'Dó Mi Sol', G: 'Sol Si Ré', Am: 'Lá Dó Mi', F: 'Fá Lá Dó' };
+const LEVEL_NAMES = { notes: 'Encontrar a tecla', hand: 'Colocar a mão', chords: 'Acordes' };
+const VIEW_NAMES = { letter: 'letra', ...CLEF_NAMES };
+const KEY_WRONG_FRAMES = 4;
+const LISTENERS = {
+  notes: matchNote,
+  hand: matchNote,
+  chords: (db, sampleRate, fftSize) => matchChord(chromaFromSpectrum(db, sampleRate, fftSize)),
+};
+
 const $ = (id) => document.getElementById(id);
 const show = (id) => ['intro', 'play', 'result'].forEach((s) => ($(s).hidden = s !== id));
-const seconds = (ms) => `${(ms / 1000).toFixed(1).replace('.', ',')} s`;
+const chosen = (name) => document.querySelector(`input[name="${name}"]:checked`).value;
 
+let attempt = 0;
 let source = null;
-let drill = null;
 let wakeLock = null;
+let drill = null;
+let session = null;
+let active = false;
 let lastHeard = null;
 
-const showTarget = () => {
-  $('chord').textContent = drill.target;
-  $('notes').textContent = NOTES[drill.target];
+const syncViews = () => ($('views').hidden = chosen('level') !== 'notes');
+
+const showPrompt = (prompt) => {
+  const staff = prompt.staff;
+  $('title').hidden = Boolean(staff);
+  $('title').textContent = prompt.title;
+  $('staff').hidden = !staff;
+  $('staff').innerHTML = staff ? renderStaff(staff) : '';
+  $('detail').textContent = prompt.detail;
+  $('detail').classList.remove('wrong');
 };
 
-const onFrame = ({ now, level, gate, chord }) => {
-  const heard = chord?.name ?? null;
-  if (heard) lastHeard = heard;
-  $('heard').textContent = heard ?? '–';
-  $('level').style.transform = `scaleX(${Math.min(1, Math.sqrt(level) * 2)})`;
-  $('level').classList.toggle('open', level >= gate);
-
-  const event = drill.hear(heard, now);
-  if (event?.type !== 'hit') return;
-  lastHeard = null;
-  if (event.ms !== null) $('last').textContent = `${event.from} → ${event.to}: ${seconds(event.ms)}`;
-  $('chord').classList.add('ok');
-  setTimeout(() => $('chord').classList.remove('ok'), 250);
-  showTarget();
-};
-
-const report = () => {
-  const s = summarise(drill.events);
-  const lines = [`Apanhados: ${s.hits}`, `Não apanhados: ${s.missed}`];
-  s.missedChords.forEach((e) => lines.push(`  ${e.to}, ouvi ${e.heard ?? 'nada'}`));
-  lines.push(`Ouvidos como outro acorde: ${s.misheard.length}`);
-  s.misheard.forEach((e) => lines.push(`  pedi ${e.target}, ouvi ${e.heard}`));
-  if (s.changes.length) lines.push('', 'Trocas, da mais lenta para a mais rápida:');
-  s.changes.forEach((c) => lines.push(`  ${c.change}: ${seconds(c.averageMs)} (${c.count}x)`));
-  return lines.join('\n');
-};
-
-const start = async () => {
-  $('error').textContent = '';
-  drill = createDrill({ chords: Object.keys(NOTES) });
-  lastHeard = null;
+const showOpening = () => {
+  $('title').hidden = false;
+  $('title').textContent = '…';
+  $('staff').hidden = true;
+  $('staff').innerHTML = '';
+  $('detail').textContent = 'A medir o ruído. Fica em silêncio.';
+  $('detail').classList.remove('wrong');
+  $('heard').textContent = '–';
   $('last').textContent = '';
-  $('chord').textContent = '…';
-  $('notes').textContent = 'Silêncio';
+  $('level').style.transform = 'scaleX(0)';
+  $('level').classList.remove('open');
   $('skip').disabled = true;
+};
+
+const showPlayed = (prompt, ms) => {
+  $('last').textContent = ms === null ? prompt.answer : `${prompt.answer} · ${seconds(ms)}`;
+};
+
+const markWrong = (prompt, heard) => {
+  $('detail').textContent = wrongKeyText(prompt, heard);
+  $('detail').classList.add('wrong');
+};
+
+const flash = () => {
+  $('stage').classList.add('ok');
+  setTimeout(() => $('stage').classList.remove('ok'), 250);
+};
+
+const release = async () => {
+  const closing = source;
+  const lock = wakeLock;
+  source = null;
+  wakeLock = null;
+  active = false;
+  await Promise.allSettled([closing?.stop(), lock?.release()]);
+};
+
+const failureText = (error) => {
+  if (error instanceof MutedMicrophoneError) return 'O microfone está sem som: parece estar mudo. Liga o som do microfone e tenta outra vez.';
+  if (!navigator.mediaDevices) return 'O browser só dá acesso ao microfone em https ou em localhost.';
+  return `Não consegui abrir o microfone: ${error.message}`;
+};
+
+const start = async (chosenSession) => {
+  const mine = ++attempt;
+  await release();
+  if (mine !== attempt) return;
+
+  session = chosenSession;
+  const { level, view } = session;
+  const marksWrongKeys = level === 'notes';
+  drill = createDrill({
+    next: (previous) => LEVELS[level].next({ previous, random: Math.random, view }),
+    wrongFrames: marksWrongKeys ? KEY_WRONG_FRAMES : undefined,
+  });
+  lastHeard = null;
+  $('error').textContent = '';
+  showOpening();
+  show('play');
+
+  const onFrame = ({ now, level: volume, gate, heard }) => {
+    if (mine !== attempt || !active) return;
+    if (heard) lastHeard = heard;
+    $('heard').textContent = heard ?? '–';
+    $('level').style.transform = `scaleX(${Math.min(1, Math.sqrt(volume) * 2)})`;
+    $('level').classList.toggle('open', volume >= gate);
+
+    const event = drill.hear(heard, now);
+    if (event?.type === 'misheard' && marksWrongKeys) markWrong(event.prompt, event.heard);
+    if (event?.type !== 'hit') return;
+    lastHeard = null;
+    showPlayed(event.prompt, event.ms);
+    flash();
+    showPrompt(drill.target);
+  };
+
+  let opened;
   try {
-    source = await createMicSource({
-      onFrame,
-      onReady: () => {
-        $('skip').disabled = false;
-        showTarget();
-      },
-    });
+    opened = await createMicSource({ listen: LISTENERS[level], onFrame });
   } catch (error) {
+    if (mine !== attempt) return;
     show('intro');
-    $('error').textContent = navigator.mediaDevices
-      ? `Não consegui abrir o microfone: ${error.message}`
-      : 'O browser só dá acesso ao microfone em https ou em localhost.';
+    $('error').textContent = failureText(error);
     return;
   }
-  show('play');
-  wakeLock = await navigator.wakeLock?.request('screen').catch(() => null);
+  if (mine !== attempt) {
+    await opened.stop().catch(() => {});
+    return;
+  }
+  source = opened;
+  showPrompt(drill.target);
+  $('skip').disabled = false;
+  active = true;
+
+  const lock = await navigator.wakeLock?.request('screen').catch(() => null);
+  if (mine === attempt) wakeLock = lock;
+  else lock?.release().catch(() => {});
 };
 
-$('start').onclick = start;
-$('again').onclick = start;
+const startChosen = () => start({ level: chosen('level'), view: chosen('level') === 'notes' ? chosen('view') : 'letter' });
+
+document.querySelectorAll('input[name="level"]').forEach((input) => (input.onchange = syncViews));
+$('start').onclick = startChosen;
+$('again').onclick = () => start(session);
+$('menu').onclick = () => show('intro');
 $('skip').onclick = () => {
-  drill.skip(lastHeard);
+  const event = drill.skip(lastHeard);
   lastHeard = null;
-  showTarget();
+  showPlayed(event.prompt, null);
+  showPrompt(drill.target);
 };
 $('finish').onclick = async () => {
-  await source.stop();
-  await wakeLock?.release();
-  $('report').textContent = report();
+  attempt++;
+  if (!active) {
+    show('intro');
+    return;
+  }
+  await release();
+  $('report').textContent = reportText(session.level, drill.events);
+  const viewName = session.level === 'notes' ? `, ${VIEW_NAMES[session.view]}` : '';
+  document.querySelector('#result h1').textContent = `Resultado: ${LEVEL_NAMES[session.level]}${viewName}`;
   show('result');
 };
 $('copy').onclick = async () => {
-  await navigator.clipboard.writeText($('report').textContent);
-  $('copy').textContent = 'Copiado';
+  try {
+    await navigator.clipboard.writeText($('report').textContent);
+    $('copy').textContent = 'Copiado';
+  } catch {
+    $('copy').textContent = 'Não consegui copiar';
+  }
   setTimeout(() => ($('copy').textContent = 'Copiar'), 1500);
 };
+syncViews();
 </script>
 </body>
 </html>

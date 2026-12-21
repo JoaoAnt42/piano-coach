@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chromaFromSpectrum, matchChord } from './detector.js';
-import { FFT_SIZE, spectrumDb, tones } from './test-signal.js';
+import { chromaFromSpectrum, matchChord, matchNote } from './detector.js';
+import { FFT_SIZE, noise, noteName, seeded, spectrumDb, tones } from './test-signal.js';
 
 const hear = (notes) =>
   matchChord(chromaFromSpectrum(spectrumDb(tones(notes)), 48000, FFT_SIZE))?.name ?? null;
@@ -23,3 +23,36 @@ test('does not take a single note for a chord', () => assert.equal(hear([60]), n
 test('does not take two notes of C for the chord', () => assert.equal(hear([60, 67]), null));
 test('hears nothing in silence', () =>
   assert.equal(matchChord(chromaFromSpectrum(new Float32Array(8192).fill(-Infinity), 48000, FFT_SIZE)), null));
+
+const heardNote = (signal) => matchNote(spectrumDb(signal), 48000, FFT_SIZE);
+const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+const isBlack = (midi) => noteName(midi).includes('#');
+const E2 = 40;
+const A5 = 81;
+
+test('hears each white key from E2 to A5 with its letter and octave', () => {
+  for (const midi of range(E2, A5).filter((m) => !isBlack(m))) {
+    const note = heardNote(tones([midi]));
+    assert.deepEqual([note?.name, note?.midi], [noteName(midi), midi], noteName(midi));
+  }
+});
+
+test('hears each black key from E2 to A5 as a black key', () => {
+  for (const midi of range(E2, A5).filter(isBlack)) {
+    const note = heardNote(tones([midi]));
+    assert.deepEqual([note?.name, note?.midi], [noteName(midi), midi], noteName(midi));
+  }
+});
+
+test('hears no note in silence', () =>
+  assert.equal(matchNote(new Float32Array(8192).fill(-Infinity), 48000, FFT_SIZE), null));
+
+test('hears no note in noise', () => {
+  for (const seed of [1, 2, 3]) assert.equal(heardNote(noise(seeded(seed))), null, `seed ${seed}`);
+});
+
+test('hears the right octave of a dull note with only two harmonics', () => {
+  for (const midi of range(E2, A5).filter((m) => !isBlack(m) && m >= 55)) {
+    assert.equal(heardNote(tones([midi], 48000, 2))?.name, noteName(midi));
+  }
+});

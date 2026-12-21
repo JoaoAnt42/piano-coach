@@ -1,26 +1,25 @@
 const ACCEPT_FRAMES = 3;
-const MISHEARD_FRAMES = 8;
+const WRONG_FRAMES = 8;
 
-export function createDrill({ chords, random = Math.random }) {
-  const pickAfter = (current) => {
-    const options = chords.filter((c) => c !== current);
-    return options[Math.floor(random() * options.length)];
-  };
-
+export function createDrill({ next, wrongFrames = WRONG_FRAMES }) {
   const events = [];
   let previous = null;
-  let target = pickAfter(null);
+  let target = next(null);
   let changeStartedAt = null;
-  let streak = { name: null, frames: 0 };
+  let accepted = 0;
+  let wrong = { name: null, frames: 0 };
 
   const advance = (event, now) => {
     events.push(event);
     previous = target;
-    target = pickAfter(target);
+    target = next(target);
     changeStartedAt = now;
-    streak = { name: null, frames: 0 };
+    accepted = 0;
+    wrong = { name: null, frames: 0 };
     return event;
   };
+
+  const isWrong = (name) => Boolean(name) && !target.accepts(name) && !previous?.accepts(name);
 
   return {
     get target() {
@@ -28,46 +27,41 @@ export function createDrill({ chords, random = Math.random }) {
     },
     events,
     hear(name, now) {
-      streak = name === streak.name ? { name, frames: streak.frames + 1 } : { name, frames: 1 };
-      if (name === target && streak.frames >= ACCEPT_FRAMES) {
+      accepted = target.accepts(name) ? accepted + 1 : 0;
+      if (accepted >= ACCEPT_FRAMES) {
         const ms = changeStartedAt === null ? null : now - changeStartedAt;
-        return advance({ type: 'hit', from: previous, to: target, ms }, now);
+        return advance({ type: 'hit', prompt: target, ms }, now);
       }
-      if (name && name !== target && name !== previous && streak.frames === MISHEARD_FRAMES) {
-        const event = { type: 'misheard', target, heard: name };
+      const repeated = name === wrong.name ? wrong.frames + 1 : 1;
+      wrong = isWrong(name) ? { name, frames: repeated } : { name: null, frames: 0 };
+      if (wrong.frames === wrongFrames) {
+        const event = { type: 'misheard', prompt: target, heard: name };
         events.push(event);
         return event;
       }
       return null;
     },
     skip(heard) {
-      const event = { type: 'missed', from: previous, to: target, heard };
-      advance(event, null);
-      return event;
+      return advance({ type: 'missed', prompt: target, heard }, null);
     },
   };
 }
 
+const average = (times) => times.reduce((a, b) => a + b, 0) / times.length;
+
 export function summarise(events) {
   const hits = events.filter((e) => e.type === 'hit');
-  const missed = events.filter((e) => e.type === 'missed');
-  const changes = new Map();
-  for (const { from, to, ms } of hits) {
-    if (ms === null) continue;
-    const key = `${from} → ${to}`;
-    changes.set(key, [...(changes.get(key) ?? []), ms]);
+  const times = new Map();
+  for (const { prompt, ms } of hits) {
+    if (typeof ms !== 'number' || !prompt.group) continue;
+    times.set(prompt.group, [...(times.get(prompt.group) ?? []), ms]);
   }
   return {
     hits: hits.length,
-    missed: missed.length,
+    missed: events.filter((e) => e.type === 'missed'),
     misheard: events.filter((e) => e.type === 'misheard'),
-    missedChords: missed,
-    changes: [...changes]
-      .map(([change, times]) => ({
-        change,
-        count: times.length,
-        averageMs: times.reduce((a, b) => a + b, 0) / times.length,
-      }))
+    groups: [...times]
+      .map(([group, ms]) => ({ group, count: ms.length, averageMs: average(ms) }))
       .sort((a, b) => b.averageMs - a.averageMs),
   };
 }
