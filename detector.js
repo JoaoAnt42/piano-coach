@@ -63,3 +63,7 @@ export function matchChord(chroma) {
   const complete = best.tones.every((tone) => chroma[tone] >= peak * MIN_TONE_SHARE);
   return complete && best.score >= MIN_SCORE ? { name: best.name, score: best.score } : null;
 }
+
+export function matchNote() {
+  return null;
+}
