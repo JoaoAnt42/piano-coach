@@ -28,7 +28,9 @@
   .stage.ok #title, .stage.ok #staff { color: var(--ok); }
   #detail { font-size: 1.5rem; color: var(--dim); margin-top: 12px; min-height: 3.6rem; }
   #detail.wrong { color: var(--wrong); font-size: 2.5rem; font-weight: 600; }
-  .status { display: flex; justify-content: space-between; gap: 16px; font-variant-numeric: tabular-nums; }
+  .status { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; font-variant-numeric: tabular-nums; }
+  .clock { font-size: 2rem; font-weight: 600; line-height: 1.2; color: var(--dim); font-variant-numeric: tabular-nums; }
+  #last { min-height: 1.45em; }
   .meter { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin: 10px 0 20px; }
   #level { height: 100%; width: 100%; background: var(--dim); transform: scaleX(0); transform-origin: left; }
   #level.open { background: var(--ok); }
@@ -46,6 +48,7 @@
   <section id="intro">
     <h1>Treino de piano</h1>
     <p>Aparece o que tocar. Toca e segura até mudar.</p>
+    <p>Cada sessão dura 2 minutos. Podes terminar mais cedo.</p>
     <p class="dim">Desliga os Styles e não uses o pedal. Quando carregares em Começar, fica um segundo em silêncio.</p>
     <fieldset>
       <legend>Nível</legend>
@@ -64,7 +67,8 @@
   </section>
 
   <section id="play" hidden>
-    <div class="status"><span>Ouço: <strong id="heard">–</strong></span><span id="last" class="dim"></span></div>
+    <div class="status"><span>Ouço: <strong id="heard">–</strong></span><span class="clock" id="clock" role="timer" aria-label="Tempo que falta">2:00</span></div>
+    <div id="last" class="dim"></div>
     <div class="meter"><div id="level"></div></div>
     <div class="stage" id="stage">
       <div id="title">…</div>
@@ -90,14 +94,19 @@
 <script type="module">
 import { createMicSource, MutedMicrophoneError } from './mic-source.js';
 import { chromaFromSpectrum, matchChord, matchNote } from './detector.js';
-import { createDrill } from './drill.js';
+import { SESSION_MS, clockText, createDrill, timeLeft } from './drill.js';
 import { LEVELS } from './levels.js';
-import { reportText, seconds, wrongKeyText } from './report.js';
+import { keyWeights, parseProgress } from './progress.js';
+import { createRecorder } from './recorder.js';
+import { seconds, sessionText, wrongKeyText } from './report.js';
 import { CLEF_NAMES, renderStaff } from './staff.js';
 
 const LEVEL_NAMES = { notes: 'Encontrar a tecla', hand: 'Colocar a mão', chords: 'Acordes' };
 const VIEW_NAMES = { letter: 'letra', ...CLEF_NAMES };
 const KEY_WRONG_FRAMES = 4;
+const TICK_MS = 200;
+const PROGRESS_TIMEOUT_MS = 2000;
+const SEND_TIMEOUT_MS = 3000;
 const LISTENERS = {
   notes: matchNote,
   hand: matchNote,
@@ -115,6 +124,31 @@ let drill = null;
 let session = null;
 let active = false;
 let lastHeard = null;
+let startedAt = null;
+let ticker = null;
+let recorder = null;
+let progress = null;
+
+const readProgress = async (view) => {
+  try {
+    const response = await fetch(`/api/progress?view=${view}`, { signal: AbortSignal.timeout(PROGRESS_TIMEOUT_MS) });
+    return response.ok ? parseProgress(await response.json()) : null;
+  } catch {
+    return null;
+  }
+};
+
+const sendAnswer = async (answer) => {
+  const response = await fetch('/api/answers', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(answer),
+    signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+  });
+  if (response.status !== 204) throw new Error(`HTTP ${response.status}`);
+};
+
+const showClock = (ms) => ($('clock').textContent = clockText(ms));
 
 const syncViews = () => ($('views').hidden = chosen('level') !== 'notes');
 
@@ -128,18 +162,19 @@ const showPrompt = (prompt) => {
   $('detail').classList.remove('wrong');
 };
 
-const showOpening = () => {
+const showOpening = (detail) => {
   $('title').hidden = false;
   $('title').textContent = '…';
   $('staff').hidden = true;
   $('staff').innerHTML = '';
-  $('detail').textContent = 'A medir o ruído. Fica em silêncio.';
+  $('detail').textContent = detail;
   $('detail').classList.remove('wrong');
   $('heard').textContent = '–';
   $('last').textContent = '';
   $('level').style.transform = 'scaleX(0)';
   $('level').classList.remove('open');
   $('skip').disabled = true;
+  showClock(SESSION_MS);
 };
 
 const showPlayed = (prompt, ms) => {
@@ -157,6 +192,7 @@ const flash = () => {
 };
 
 const release = async () => {
+  clearInterval(ticker);
   const closing = source;
   const lock = wakeLock;
   source = null;
@@ -179,23 +215,34 @@ const start = async (chosenSession) => {
   session = chosenSession;
   const { level, view } = session;
   const marksWrongKeys = level === 'notes';
-  drill = createDrill({
-    next: (previous) => LEVELS[level].next({ previous, random: Math.random, view }),
-    wrongFrames: marksWrongKeys ? KEY_WRONG_FRAMES : undefined,
-  });
   lastHeard = null;
   $('error').textContent = '';
-  showOpening();
+  showOpening(marksWrongKeys ? 'A ler o histórico…' : 'A medir o ruído. Fica em silêncio.');
   show('play');
+
+  progress = marksWrongKeys ? await readProgress(view) : null;
+  if (mine !== attempt) return;
+  const weights = keyWeights(progress);
+  recorder = marksWrongKeys ? createRecorder({ view, send: sendAnswer, now: Date.now }) : null;
+  drill = createDrill({
+    next: (previous) => LEVELS[level].next({ previous, random: Math.random, view, weights }),
+    wrongFrames: marksWrongKeys ? KEY_WRONG_FRAMES : undefined,
+  });
+  showOpening('A medir o ruído. Fica em silêncio.');
 
   const onFrame = ({ now, level: volume, gate, heard }) => {
     if (mine !== attempt || !active) return;
+    if (timeLeft(startedAt, now) === 0) {
+      endSession(mine);
+      return;
+    }
     if (heard) lastHeard = heard;
     $('heard').textContent = heard ?? '–';
     $('level').style.transform = `scaleX(${Math.min(1, Math.sqrt(volume) * 2)})`;
     $('level').classList.toggle('open', volume >= gate);
 
     const event = drill.hear(heard, now);
+    if (event) recorder?.record(event);
     if (event?.type === 'misheard' && marksWrongKeys) markWrong(event.prompt, event.heard);
     if (event?.type !== 'hit') return;
     lastHeard = null;
@@ -220,12 +267,40 @@ const start = async (chosenSession) => {
   source = opened;
   showPrompt(drill.target);
   $('skip').disabled = false;
+  startedAt = performance.now();
+  showClock(SESSION_MS);
+  ticker = setInterval(() => {
+    const left = timeLeft(startedAt, performance.now());
+    showClock(left);
+    if (left === 0) endSession(mine);
+  }, TICK_MS);
   active = true;
 
   const lock = await navigator.wakeLock?.request('screen').catch(() => null);
   if (mine === attempt) wakeLock = lock;
   else lock?.release().catch(() => {});
 };
+
+const endSession = async (mine) => {
+  if (mine !== attempt || !active) return;
+  const ended = ++attempt;
+  const { level } = session;
+  const { events } = drill;
+  const finishing = recorder;
+  const earlier = progress;
+  const viewName = level === 'notes' ? `, ${VIEW_NAMES[session.view]}` : '';
+  document.querySelector('#result h1').textContent = `Resultado: ${LEVEL_NAMES[level]}${viewName}`;
+  $('report').textContent = 'A fechar a sessão…';
+  setResultBusy(true);
+  show('result');
+  await release();
+  const unsaved = finishing ? await finishing.unsaved() : 0;
+  if (ended !== attempt) return;
+  $('report').textContent = sessionText({ level, events, progress: earlier, unsaved });
+  setResultBusy(false);
+};
+
+const setResultBusy = (busy) => ['copy', 'menu', 'again'].forEach((id) => ($(id).disabled = busy));
 
 const startChosen = () => start({ level: chosen('level'), view: chosen('level') === 'notes' ? chosen('view') : 'letter' });
 
@@ -234,22 +309,21 @@ $('start').onclick = startChosen;
 $('again').onclick = () => start(session);
 $('menu').onclick = () => show('intro');
 $('skip').onclick = () => {
+  if (!active) return;
   const event = drill.skip(lastHeard);
+  recorder?.record(event);
   lastHeard = null;
   showPlayed(event.prompt, null);
   showPrompt(drill.target);
 };
-$('finish').onclick = async () => {
-  attempt++;
-  if (!active) {
-    show('intro');
+$('finish').onclick = () => {
+  if ($('play').hidden) return;
+  if (active) {
+    endSession(attempt);
     return;
   }
-  await release();
-  $('report').textContent = reportText(session.level, drill.events);
-  const viewName = session.level === 'notes' ? `, ${VIEW_NAMES[session.view]}` : '';
-  document.querySelector('#result h1').textContent = `Resultado: ${LEVEL_NAMES[session.level]}${viewName}`;
-  show('result');
+  attempt++;
+  show('intro');
 };
 $('copy').onclick = async () => {
   try {

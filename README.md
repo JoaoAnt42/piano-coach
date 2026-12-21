@@ -2,31 +2,47 @@
 
 A web page that asks for something to play, listens through the microphone and moves on once you've played it. It times each answer, so you can see which ones are slow. The page itself is in Portuguese, and notes are named by letter (A to G).
 
+A session lasts 2 minutes. The time left shows on the play screen. You can stop earlier with Terminar.
+
 There are three levels:
 
-1. **Encontrar a tecla.** It asks for a white key. You see the letter, or the note on a staff in treble or bass clef. With a letter, any octave counts. On a staff, only that exact key counts. A wrong key shows up in red, and it waits until you play the right one.
+1. **Encontrar a tecla.** It asks for a white key. You see the letter, or the note on a staff in treble or bass clef. With a letter, any octave counts. On a staff, only that exact key counts. A wrong key shows up in red, and it waits until you play the right one. This level remembers your answers (see History below).
 2. **Colocar a mão.** It names a finger and a hand, for example "dedo 3, mão direita", and shows a letter. You put that finger on that key. Then it asks for three more keys within the same five white keys, and after that a new position.
 3. **Acordes.** It asks for C, G, Am or F and times each change from one chord to the next.
 
-When you finish, the summary lists the slowest answers first.
+When the session ends, the summary lists the slowest answers first. For level 1 it also compares each key with your earlier sessions.
 
 It's a prototype:
 
-- I've tried level 1 with letters on a real piano, and it works. The staff view and levels 2 and 3 are only tested on recorded piano samples so far.
+- I've tried level 1 with letters and level 2 on a real piano, and they work. The staff view and level 3 are only tested on recorded piano samples so far.
 - The microphone can't tell which finger or hand you used. In level 2 the page shows the finger after you play the note, so you can check yourself.
 - Two keys at once can pass as one of them.
 - It needs a quiet room, no backing track and no sustain pedal.
 - If the microphone is muted, the page sends you back to the start screen with a message.
 
+## History
+
+Only level 1 saves anything. Each answer goes into a SQLite database: the key, the view, the time you took and the wrong keys it heard. The next session asks more often for the keys you're slow on or get wrong, and still asks for the others. "Toquei e não apanhou" is saved but doesn't count against a key.
+
+The database is `~/.local/share/piano-coach/history.db`. Set `XDG_DATA_HOME` or `PIANO_COACH_DB` to put it somewhere else. It's outside the repo, and I don't back it up. The PC and a phone behind the same server share it.
+
+To delete it, stop the server and remove the file:
+
+```sh
+rm ~/.local/share/piano-coach/history.db
+```
+
+If the database can't be opened or saved, the page still works. The summary says what it couldn't read or save.
+
 ## Run it
 
-You need Node and Python 3. There's nothing to install.
+You need Node 22.13 or later. There's nothing to install.
 
 ```sh
 npm start
 ```
 
-Open `http://localhost:8123`. To use it on a phone, serve it over HTTPS: browsers only open the microphone on HTTPS or localhost.
+This starts a small server that serves the page and keeps the history. Open `http://localhost:8123`. To use it on a phone, serve it over HTTPS: browsers only open the microphone on HTTPS or localhost.
 
 ## Test it
 
@@ -38,9 +54,13 @@ npm test
 
 - `detector.js`: turns a spectrum into a note or a chord name
 - `noise-gate.js`: sets the noise gate and spots a muted microphone
-- `levels.js`: picks the next prompt for each level
-- `drill.js`: counts the frames that make a hit, times the answers, builds the summary
+- `levels.js`: picks the next prompt for each level, and in level 1 favours the weak keys
+- `drill.js`: counts the frames that make a hit, times the answers, runs the 2-minute clock, builds the summary
 - `report.js`: writes the summary text
+- `history.js`: the SQLite database of level 1 answers
+- `server.js`: serves the page and the two history requests
+- `recorder.js`: sends each level 1 answer to the server and counts the ones that failed
+- `progress.js`: reads the history and turns it into odds for each key
 - `staff.js`: draws the staff, the clef and the note as SVG
 - `mic-source.js`: reads the microphone. A MIDI version would replace this file
 - `index.html`: the page
