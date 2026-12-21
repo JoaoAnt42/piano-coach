@@ -30,26 +30,90 @@ const CHORDS = PITCHES.flatMap((name, root) => [
   { name: `${name}m`, tones: triad(root, 3) },
 ]).map((chord) => ({ ...chord, template: template(chord.tones) }));
 
-export function chromaFromSpectrum(db, sampleRate, fftSize) {
+const NOTE_LOWEST_HZ = 60;
+const NOTE_HIGHEST_HZ = 3000;
+const NOTE_RANGE_DB = 30;
+const LOWEST_NOTE = 36;
+const HIGHEST_NOTE = 88;
+const NOTE_HARMONICS = 10;
+const CHECKED_HARMONICS = 3;
+const MISSING_HARMONIC_PENALTY = 0.1;
+const HARMONIC_TOLERANCE = 0.45;
+const MIN_NOTE_SCORE = 0.5;
+const FUNDAMENTAL_OPTIONAL_BELOW = 55;
+
+const midiOf = (hz) => 69 + 12 * Math.log2(hz / 440);
+
+export function spectralPeaks(db, sampleRate, fftSize, { lowHz, highHz, rangeDb }) {
   const hzPerBin = sampleRate / fftSize;
-  const first = Math.ceil(LOWEST_HZ / hzPerBin);
-  const last = Math.floor(HIGHEST_HZ / hzPerBin);
+  const first = Math.ceil(lowHz / hzPerBin);
+  const last = Math.floor(highHz / hzPerBin);
   let loudest = -Infinity;
   for (let i = first; i <= last; i++) loudest = Math.max(loudest, db[i]);
+  if (!Number.isFinite(loudest)) return [];
 
-  const chroma = new Array(12).fill(0);
-  if (!Number.isFinite(loudest)) return chroma;
-
+  const peaks = [];
   for (let i = first; i <= last; i++) {
     const [left, mid, right] = [db[i - 1], db[i], db[i + 1]];
-    if (mid < loudest - PEAK_RANGE_DB || mid <= left || mid < right) continue;
+    if (mid < loudest - rangeDb || mid <= left || mid < right) continue;
     const offset = (0.5 * (left - right)) / (left - 2 * mid + right);
-    const midi = 69 + 12 * Math.log2(((i + offset) * hzPerBin) / 440);
+    peaks.push({ midi: midiOf((i + offset) * hzPerBin), amplitude: 10 ** ((mid - loudest) / 40) });
+  }
+  return peaks;
+}
+
+export function chromaFromSpectrum(db, sampleRate, fftSize) {
+  const peaks = spectralPeaks(db, sampleRate, fftSize, {
+    lowHz: LOWEST_HZ,
+    highHz: HIGHEST_HZ,
+    rangeDb: PEAK_RANGE_DB,
+  });
+  const chroma = new Array(12).fill(0);
+  for (const { midi, amplitude } of peaks) {
     const nearest = Math.round(midi);
     if (Math.abs(midi - nearest) > 0.4) continue;
-    chroma[((nearest % 12) + 12) % 12] += 10 ** (mid / 40);
+    chroma[((nearest % 12) + 12) % 12] += amplitude;
   }
   return normalise(chroma);
+}
+
+const loudestNear = (peaks, midi) =>
+  peaks.reduce(
+    (best, peak) =>
+      Math.abs(peak.midi - midi) <= HARMONIC_TOLERANCE && (!best || peak.amplitude > best.amplitude)
+        ? peak
+        : best,
+    null,
+  );
+
+const noteScore = (peaks, total, root) => {
+  let matched = 0;
+  let penalty = 0;
+  for (let harmonic = 1; harmonic <= NOTE_HARMONICS; harmonic++) {
+    const peak = loudestNear(peaks, root + 12 * Math.log2(harmonic));
+    if (peak) matched += peak.amplitude;
+    else if (harmonic <= CHECKED_HARMONICS && !(harmonic === 1 && root < FUNDAMENTAL_OPTIONAL_BELOW))
+      penalty += MISSING_HARMONIC_PENALTY;
+  }
+  return matched / total - penalty;
+};
+
+export const noteName = (midi) => `${PITCHES[midi % 12]}${Math.floor(midi / 12) - 1}`;
+
+export function matchNote(db, sampleRate, fftSize) {
+  const peaks = spectralPeaks(db, sampleRate, fftSize, {
+    lowHz: NOTE_LOWEST_HZ,
+    highHz: NOTE_HIGHEST_HZ,
+    rangeDb: NOTE_RANGE_DB,
+  });
+  const total = peaks.reduce((sum, peak) => sum + peak.amplitude, 0);
+  if (!total) return null;
+  let best = null;
+  for (let midi = LOWEST_NOTE; midi <= HIGHEST_NOTE; midi++) {
+    const score = noteScore(peaks, total, midi);
+    if (!best || score > best.score) best = { name: noteName(midi), midi, score };
+  }
+  return best.score >= MIN_NOTE_SCORE ? best : null;
 }
 
 export function matchChord(chroma) {
@@ -62,8 +126,4 @@ export function matchChord(chroma) {
   }
   const complete = best.tones.every((tone) => chroma[tone] >= peak * MIN_TONE_SHARE);
   return complete && best.score >= MIN_SCORE ? { name: best.name, score: best.score } : null;
-}
-
-export function matchNote() {
-  return null;
 }

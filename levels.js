@@ -1,7 +1,91 @@
-const empty = () => ({ accepts: () => false, title: '', detail: '', answer: '', group: '', staff: null });
+import { noteName } from './detector.js';
+
+const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
+const WHITE_PITCHES = [0, 2, 4, 5, 7, 9, 11];
+const STAFF_RANGES = { treble: [60, 81], bass: [40, 60] };
+const CLEF_NAMES = { treble: 'clave de sol', bass: 'clave de fá' };
+const HANDS = ['direita', 'esquerda'];
+const FINGERS = 5;
+const NOTES_PER_POSITION = 4;
+const CHORDS = [
+  { name: 'C', letters: 'C E G' },
+  { name: 'G', letters: 'G B D' },
+  { name: 'Am', letters: 'A C E' },
+  { name: 'F', letters: 'F A C' },
+];
+
+const choose = (options, random) => options[Math.floor(random() * options.length)];
+const letterOf = (midi) => noteName(midi)[0];
+const isWhite = (midi) => WHITE_PITCHES.includes(midi % 12);
+const anyOctave = (letter) => (heard) => heard?.[0] === letter && heard[1] !== '#';
+
+const whiteKeys = ([low, high]) =>
+  Array.from({ length: high - low + 1 }, (_, i) => low + i).filter(isWhite);
+
+const nextNote = ({ previous, random, view }) => {
+  const before = previous?.answer;
+  if (view in STAFF_RANGES) {
+    const midi = choose(whiteKeys(STAFF_RANGES[view]).filter((m) => letterOf(m) !== before), random);
+    const letter = letterOf(midi);
+    return {
+      accepts: (heard) => heard === noteName(midi),
+      title: '',
+      detail: '',
+      answer: letter,
+      group: `${letter}, ${CLEF_NAMES[view]}`,
+      staff: { clef: view, midi },
+    };
+  }
+  const letter = choose(LETTERS.filter((l) => l !== before), random);
+  return {
+    accepts: anyOctave(letter),
+    title: letter,
+    detail: '',
+    answer: letter,
+    group: letter,
+    staff: null,
+  };
+};
+
+const fingerAt = (index, hand) => (hand === 'direita' ? index + 1 : FINGERS - index);
+
+const nextHandNote = ({ previous, random }) => {
+  const continuing = previous?.position && previous.position.played < NOTES_PER_POSITION;
+  const { start, hand, played } = continuing
+    ? previous.position
+    : { start: Math.floor(random() * LETTERS.length), hand: choose(HANDS, random), played: 0 };
+  const indexes = Array.from({ length: FINGERS }, (_, i) => i);
+  const allowed = indexes.filter((i) => LETTERS[(start + i) % LETTERS.length] !== previous?.title);
+  const index = choose(allowed, random);
+  const letter = LETTERS[(start + index) % LETTERS.length];
+  const finger = fingerAt(index, hand);
+  const placing = played === 0;
+  return {
+    accepts: anyOctave(letter),
+    title: letter,
+    detail: placing ? `dedo ${finger}, mão ${hand}` : 'sem mexer a mão',
+    answer: `${letter}: dedo ${finger}`,
+    group: `${placing ? 'Pôr o dedo' : 'Dedo'} ${finger}, mão ${hand}`,
+    staff: null,
+    position: { start, hand, played: played + 1 },
+  };
+};
+
+const nextChord = ({ previous, random }) => {
+  const { name, letters } = choose(CHORDS.filter((c) => c.name !== previous?.title), random);
+  const group = previous ? `${previous.title} → ${name}` : null;
+  return {
+    accepts: (heard) => heard === name,
+    title: name,
+    detail: letters,
+    answer: group ?? name,
+    group,
+    staff: null,
+  };
+};
 
 export const LEVELS = {
-  notes: { next: empty },
-  hand: { next: empty },
-  chords: { next: empty },
+  notes: { next: nextNote },
+  hand: { next: nextHandNote },
+  chords: { next: nextChord },
 };
