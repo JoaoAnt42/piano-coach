@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { reportText } from './report.js';
+import { reportText, wrongKeyText } from './report.js';
 
 const hit = (prompt, ms) => ({ type: 'hit', prompt, ms });
 const missed = (prompt, heard) => ({ type: 'missed', prompt, heard });
@@ -39,4 +39,10 @@ test('names a chord by itself and leaves out times when there are none', () => {
     reportText('chords', [missed(am, 'C')]),
     ['Apanhados: 0', 'Não apanhados: 1', '  Am, ouvi C', 'Ouvi outra coisa: 0'].join('\n'),
   );
+});
+
+test('names the wrong key by letter, and with its octave on a staff', () => {
+  assert.equal(wrongKeyText({ staff: null }, 'F4'), 'Tocaste F');
+  assert.equal(wrongKeyText({ staff: null }, 'F#4'), 'Tocaste F#');
+  assert.equal(wrongKeyText({ staff: { clef: 'treble', midi: 76 } }, 'E4'), 'Tocaste E4');
 });

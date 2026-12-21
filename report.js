@@ -23,3 +23,7 @@ export function reportText(level, events) {
     ...(times.length ? ['', 'Tempo médio, do mais lento para o mais rápido:', ...times] : []),
   ].join('\n');
 }
+
+export function wrongKeyText() {
+  return '';
+}
