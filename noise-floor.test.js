@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chromaFromSpectrum, matchChord, matchNote } from './detector.js';
+import { chromaFromSpectrum, matchChord, matchNote, matchPair } from './detector.js';
 import { noiseFloor } from './noise-floor.js';
 import { FFT_SIZE, noteName, rumble, seeded, spectrumDb, tones } from './test-signal.js';
 
@@ -52,6 +52,11 @@ test('hears nothing in the room itself', () => {
     assert.equal(matchNote(db, RATE, FFT_SIZE, floor), null);
     assert.equal(matchChord(chromaFromSpectrum(db, RATE, FFT_SIZE, floor)), null);
   }
+});
+
+test('AC8 hears no pair in the room itself', () => {
+  const { floor, later } = room();
+  for (const db of spectra(later)) assert.equal(matchPair(db, RATE, FFT_SIZE, floor), null);
 });
 
 test('hears every right-hand key when a key rang or someone coughed while measuring the room', () => {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chromaFromSpectrum, matchChord, matchNote } from './detector.js';
+import { chromaFromSpectrum, matchChord, matchNote, matchPair } from './detector.js';
 import { FFT_SIZE, noise, noteName, seeded, spectrumDb, tones } from './test-signal.js';
 
 const hear = (notes) =>
@@ -55,4 +55,23 @@ test('hears the right octave of a dull note with only two harmonics', () => {
   for (const midi of range(E2, A5).filter((m) => !isBlack(m) && m >= 55)) {
     assert.equal(heardNote(tones([midi], 48000, 2))?.name, noteName(midi));
   }
+});
+
+const heardPair = (notes) => matchPair(spectrumDb(tones(notes)), 48000, FFT_SIZE)?.name ?? null;
+const whiteKeys = (from, to) => range(from, to).filter((m) => !isBlack(m));
+
+test('AC1 hears every askable pair as its two keys, low first', () => {
+  const pairs = whiteKeys(48, 59).flatMap((low) => whiteKeys(60, 71).map((high) => [low, high]));
+  const askable = pairs.filter(([low, high]) => ![12, 19].includes(high - low));
+  assert.equal(askable.length, 39);
+  for (const [low, high] of askable) assert.equal(heardPair([low, high]), `${noteName(low)}+${noteName(high)}`);
+});
+
+test('AC7 hears a single key as that key alone', () => {
+  for (const midi of [48, 52, 59, 60, 67, 71]) assert.equal(heardPair([midi]), noteName(midi));
+});
+
+test('AC9 names two keys on the same side of middle C as those two keys', () => {
+  assert.equal(heardPair([60, 62]), 'C4+D4');
+  assert.equal(heardPair([48, 52]), 'C3+E3');
 });

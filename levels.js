@@ -94,8 +94,20 @@ const nextChord = ({ previous, random }) => {
   };
 };
 
+const nextPair = () => ({
+  accepts: () => false,
+  includes: () => false,
+  title: 'stub',
+  detail: 'stub',
+  answer: 'stub',
+  group: 'stub',
+  staff: null,
+  hands: { left: 'C', right: 'C' },
+});
+
 export const LEVELS = {
   notes: { next: nextNote },
   hand: { next: nextHandNote },
+  pairs: { next: nextPair },
   chords: { next: nextChord },
 };

@@ -90,7 +90,7 @@ test('AC6 says how many answers were not saved, in the singular and the plural',
   assert.match(unread, /^Não consegui ler o histórico\.$/m);
 });
 
-test('AC5 leaves levels 2 and 3 with the plain report', () => {
+test('AC5 leaves levels 2 and 10 with the plain report', () => {
   const placing = { title: 'E', answer: 'E: dedo 3', group: 'Pôr o dedo 3, mão direita', asked: 'E', staff: null };
   const am = { title: 'Am', answer: 'C → Am', group: 'C → Am', staff: null };
   const progress = [{ asked: 'E', averageMs: 2000, wrongShare: 0 }];
@@ -98,4 +98,40 @@ test('AC5 leaves levels 2 and 3 with the plain report', () => {
   const chordEvents = [missed(am, 'C')];
   assert.equal(sessionText({ level: 'hand', events: handEvents, progress, unsaved: 0 }), reportText('hand', handEvents));
   assert.equal(sessionText({ level: 'chords', events: chordEvents, progress: null, unsaved: 0 }), reportText('chords', chordEvents));
+});
+
+const pairOf = (left, right) => ({
+  title: `${left} + ${right}`,
+  answer: `${left} + ${right}`,
+  group: `${left} + ${right}`,
+  detail: '',
+  staff: null,
+  hands: { left, right },
+});
+
+test('AC5 names a pair as its two letters and lists the slowest pair first', () => {
+  const eg = pairOf('E', 'G');
+  const df = pairOf('D', 'F');
+  const events = [hit(eg, 1000), hit(df, 3000), hit(eg, 2000), missed(eg, 'E3'), misheard(df, 'A4')];
+  const expected = [
+    'Apanhados: 3',
+    'Não apanhados: 1',
+    '  E + G, ouvi E3',
+    'Ouvi outra coisa: 1',
+    '  pedi D + F, ouvi A4',
+    '',
+    'Tempo médio, do mais lento para o mais rápido:',
+    '  D + F: 3,0 s (1x)',
+    '  E + G: 1,5 s (2x)',
+  ].join('\n');
+  assert.equal(reportText('pairs', events), expected);
+  assert.equal(sessionText({ level: 'pairs', events, progress: null, unsaved: 0 }), expected);
+});
+
+test('AC3 names the wrong key with its side when a pair is asked', () => {
+  const eg = pairOf('E', 'G');
+  assert.equal(wrongKeyText(eg, 'A4'), 'Tocaste A na direita');
+  assert.equal(wrongKeyText(eg, 'A5'), 'Tocaste A na direita');
+  assert.equal(wrongKeyText(eg, 'E3'), 'Tocaste E na esquerda');
+  assert.equal(wrongKeyText(eg, 'F#2'), 'Tocaste F# na esquerda');
 });
