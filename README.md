@@ -4,19 +4,21 @@ A web page that asks for something to play, listens through the microphone and m
 
 A session lasts 2 minutes. The time left shows on the play screen. You can stop earlier with Terminar.
 
-There are three levels:
+There are four levels. The numbers in between are for levels I haven't built yet:
 
 1. **Encontrar a tecla.** It asks for a white key. You see the letter, or the note on a staff in treble or bass clef. With a letter, any octave counts. On a staff, only that exact key counts. A wrong key shows up in red, and it waits until you play the right one. This level remembers your answers (see History below).
 2. **Colocar a mão.** It names a finger and a hand, for example "dedo 3, mão direita", and shows a letter. You put that finger on that key. Then it asks for three more keys within the same five white keys, and after that a new position.
-3. **Acordes.** It asks for C, G, Am or F and times each change from one chord to the next.
+3. **Uma tecla em cada mão.** It shows two letters, one for each hand, and moves on when both keys sound together. The left hand plays from C3 to B3 and the right hand from C4 (middle C) to B4. A wrong key shows up in red with its side. When two keys are one or more octaves apart, or an octave and a fifth, the microphone only hears the lower one. The level never asks for those pairs. If you play one anyway, nothing shows in red and the letters just stay.
+
+**Level 10, Acordes.** It asks for C, G, Am or F and times each change from one chord to the next.
 
 When the session ends, the summary lists the slowest answers first. For level 1 it also compares each key with your earlier sessions.
 
 It's a prototype:
 
-- I've tried level 1 with letters and level 2 on a real piano, and they work. The staff view and level 3 are only tested on recorded piano samples so far.
+- I've tried level 1 with letters and level 2 on a real piano, and they work. The staff view, two keys at once and the chords are only tested on recorded piano samples so far.
 - The microphone can't tell which finger or hand you used. In level 2 the page shows the finger after you play the note, so you can check yourself.
-- Two keys at once can pass as one of them.
+- In levels 1 and 2, two keys at once can pass as one of them.
 - It needs a quiet room, no backing track and no sustain pedal.
 - If the microphone is muted, the page sends you back to the start screen with a message.
 
@@ -52,7 +54,7 @@ npm test
 
 ## Files
 
-- `detector.js`: turns a spectrum into a note or a chord name
+- `detector.js`: turns a spectrum into the name of a note, two notes or a chord
 - `noise-floor.js`: measures the room's noise at each frequency and spots a muted microphone
 - `levels.js`: picks the next prompt for each level, and in level 1 favours the weak keys
 - `drill.js`: counts the frames that make a hit, times the answers, runs the 2-minute clock, builds the summary

@@ -25,7 +25,11 @@
   #title { font-size: clamp(8rem, 45vw, 16rem); font-weight: 700; line-height: 1; transition: color .15s; }
   #staff { width: 100%; color: var(--ink); transition: color .15s; }
   #staff svg { display: block; width: 100%; height: auto; max-height: 55dvh; }
-  .stage.ok #title, .stage.ok #staff { color: var(--ok); }
+  #pair { display: flex; justify-content: center; gap: clamp(24px, 10vw, 72px); transition: color .15s; }
+  #pair div { flex: 1; }
+  #pair span { display: block; font-size: 1.5rem; color: var(--dim); }
+  #pair strong { display: block; font-size: clamp(6rem, 32vw, 12rem); line-height: 1.1; }
+  .stage.ok #title, .stage.ok #staff, .stage.ok #pair { color: var(--ok); }
   #detail { font-size: 1.5rem; color: var(--dim); margin-top: 12px; min-height: 3.6rem; }
   #detail.wrong { color: var(--wrong); font-size: 2.5rem; font-weight: 600; }
   .status { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; font-variant-numeric: tabular-nums; }
@@ -54,7 +58,8 @@
       <legend>Nível</legend>
       <label class="choice"><input type="radio" name="level" value="notes" checked><span>1. Encontrar a tecla<small>Uma tecla branca de cada vez</small></span></label>
       <label class="choice"><input type="radio" name="level" value="hand"><span>2. Colocar a mão<small>Um dedo numa tecla, depois mais três sem mexer a mão</small></span></label>
-      <label class="choice"><input type="radio" name="level" value="chords"><span>3. Acordes<small>C, G, Am e F</small></span></label>
+      <label class="choice"><input type="radio" name="level" value="pairs"><span>3. Uma tecla em cada mão<small>Esquerda do C3 ao B3, direita do C4 (o C do meio) ao B4</small></span></label>
+      <label class="choice"><input type="radio" name="level" value="chords"><span>10. Acordes<small>C, G, Am e F</small></span></label>
     </fieldset>
     <fieldset id="views">
       <legend>Como aparece a tecla</legend>
@@ -73,6 +78,7 @@
     <div class="stage" id="stage">
       <div id="title">…</div>
       <div id="staff" hidden></div>
+      <div id="pair" hidden><div><span>Esquerda</span><strong id="left"></strong></div><div><span>Direita</span><strong id="right"></strong></div></div>
       <div id="detail">Silêncio</div>
     </div>
     <div class="actions">
@@ -94,7 +100,7 @@
 <script type="module">
 import { readProgress, sendAnswer } from './api.js';
 import { createMicSource, MutedMicrophoneError } from './mic-source.js';
-import { chromaFromSpectrum, matchChord, matchNote } from './detector.js';
+import { chromaFromSpectrum, matchChord, matchNote, matchPair } from './detector.js';
 import { SESSION_MS, clockText, createDrill, timeLeft } from './drill.js';
 import { LEVELS } from './levels.js';
 import { keyWeights } from './progress.js';
@@ -102,14 +108,17 @@ import { createRecorder } from './recorder.js';
 import { seconds, sessionText, wrongKeyText } from './report.js';
 import { CLEF_NAMES, renderStaff } from './staff.js';
 
-const LEVEL_NAMES = { notes: 'Encontrar a tecla', hand: 'Colocar a mão', chords: 'Acordes' };
+const LEVEL_NAMES = { notes: 'Encontrar a tecla', hand: 'Colocar a mão', pairs: 'Uma tecla em cada mão', chords: 'Acordes' };
 const VIEW_NAMES = { letter: 'letra', ...CLEF_NAMES };
-const KEY_WRONG_FRAMES = 4;
+const MARKS_WRONG_KEYS = ['notes', 'pairs'];
+const ACCEPT_FRAMES = { pairs: 4 };
+const WRONG_FRAMES = { notes: 4 };
 const TICK_MS = 200;
 const RESULT_GUARD_MS = 800;
 const LISTENERS = {
   notes: matchNote,
   hand: matchNote,
+  pairs: matchPair,
   chords: (...frame) => matchChord(chromaFromSpectrum(...frame)),
 };
 
@@ -134,11 +143,14 @@ const showClock = (ms) => ($('clock').textContent = clockText(ms));
 const syncViews = () => ($('views').hidden = chosen('level') !== 'notes');
 
 const showPrompt = (prompt) => {
-  const staff = prompt.staff;
-  $('title').hidden = Boolean(staff);
+  const { staff, hands } = prompt;
+  $('title').hidden = Boolean(staff || hands);
   $('title').textContent = prompt.title;
   $('staff').hidden = !staff;
   $('staff').innerHTML = staff ? renderStaff(staff) : '';
+  $('pair').hidden = !hands;
+  $('left').textContent = hands?.left ?? '';
+  $('right').textContent = hands?.right ?? '';
   $('detail').textContent = prompt.detail;
   $('detail').classList.remove('wrong');
 };
@@ -147,6 +159,7 @@ const showOpening = (detail) => {
   $('title').hidden = false;
   $('title').textContent = '…';
   $('staff').hidden = true;
+  $('pair').hidden = true;
   $('staff').innerHTML = '';
   $('detail').textContent = detail;
   $('detail').classList.remove('wrong');
@@ -195,20 +208,22 @@ const start = async (chosenSession) => {
 
   session = chosenSession;
   const { level, view } = session;
-  const marksWrongKeys = level === 'notes';
+  const marksWrongKeys = MARKS_WRONG_KEYS.includes(level);
+  const savesHistory = level === 'notes';
   lastHeard = null;
   $('error').textContent = '';
-  showOpening(marksWrongKeys ? 'A ler o histórico…' : 'A medir o ruído. Fica em silêncio.');
+  showOpening(savesHistory ? 'A ler o histórico…' : 'A medir o ruído. Fica em silêncio.');
   show('play');
 
-  const earlier = marksWrongKeys ? await readProgress(view) : null;
+  const earlier = savesHistory ? await readProgress(view) : null;
   if (mine !== attempt) return;
   progress = earlier;
   const weights = keyWeights(progress);
-  recorder = marksWrongKeys ? createRecorder({ view, send: (answer) => sendAnswer(answer), now: Date.now }) : null;
+  recorder = savesHistory ? createRecorder({ view, send: (answer) => sendAnswer(answer), now: Date.now }) : null;
   drill = createDrill({
     next: (previous) => LEVELS[level].next({ previous, random: Math.random, view, weights }),
-    wrongFrames: marksWrongKeys ? KEY_WRONG_FRAMES : undefined,
+    acceptFrames: ACCEPT_FRAMES[level],
+    wrongFrames: WRONG_FRAMES[level],
   });
   showOpening('A medir o ruído. Fica em silêncio.');
 

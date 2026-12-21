@@ -128,26 +128,88 @@ test('level 2 accepts the letter in any octave', () => {
 
 const CHORD_LINES = { C: 'C E G', G: 'G B D', Am: 'A C E', F: 'F A C' };
 
-test('level 3 asks for the four chords with their notes, never the same twice', () => {
+test('level 10 asks for the four chords with their notes, never the same twice', () => {
   const prompts = chain('chords', 'letter', 300);
   assert.deepEqual([...new Set(prompts.map((p) => p.title))].sort(), ['Am', 'C', 'F', 'G']);
   assert.ok(noRepeats(prompts.map((p) => p.title)));
   for (const p of prompts) assert.deepEqual([p.detail, p.staff], [CHORD_LINES[p.title], null]);
 });
 
-test('level 3 accepts only its chord', () => {
+test('level 10 accepts only its chord', () => {
   const [{ title, accepts }] = chain('chords', 'letter', 1);
   assert.equal(accepts(title), true);
   assert.ok(Object.keys(CHORD_LINES).filter((c) => c !== title).every((c) => !accepts(c)));
 });
 
-test('level 3 groups a chord by the change from the previous one', () => {
+test('level 10 groups a chord by the change from the previous one', () => {
   const prompts = chain('chords', 'letter', 50);
   assert.equal(prompts[0].group, null);
   prompts.slice(1).forEach((p, i) => {
     assert.equal(p.group, `${prompts[i].title} → ${p.title}`);
     assert.equal(p.answer, p.group);
   });
+});
+
+const PAIR_LETTERS = (p) => [p.hands.left, p.hands.right];
+const UNTELLABLE = new Set(['CG', 'DA', 'EB', ...[...LETTERS].map((l) => l + l)]);
+
+test('AC1 level 3 asks for a letter in each hand, shown as two letters joined by a plus', () => {
+  for (const p of chain('pairs', 'letter', 200)) {
+    const [left, right] = PAIR_LETTERS(p);
+    assert.match(left + right, /^[A-G]{2}$/);
+    assert.deepEqual([p.title, p.answer, p.group], Array(3).fill(`${left} + ${right}`));
+    assert.deepEqual([p.detail, p.staff], ['', null]);
+  }
+});
+
+test('AC4 level 3 never asks for a pair the microphone cannot tell apart, and reaches all 39 others', () => {
+  const prompts = chain('pairs', 'letter', 4000);
+  const seen = new Set(prompts.map((p) => PAIR_LETTERS(p).join('')));
+  for (const pair of seen) assert.ok(!UNTELLABLE.has(pair), pair);
+  assert.equal(seen.size, 39);
+});
+
+test('AC2 level 3 never keeps a hand on the letter of the pair before', () => {
+  const prompts = chain('pairs', 'letter', 1000);
+  prompts.slice(1).forEach((p, i) => {
+    const [before, now] = [PAIR_LETTERS(prompts[i]), PAIR_LETTERS(p)];
+    assert.notEqual(now[0], before[0]);
+    assert.notEqual(now[1], before[1]);
+  });
+});
+
+test('AC2 level 3 accepts both keys on their own sides in any octave there, and nothing else', () => {
+  for (const { hands: { left, right }, accepts } of chain('pairs', 'letter', 30)) {
+    const other = [...LETTERS].find((l) => ![left, right].includes(l));
+    for (const low of [1, 2, 3]) {
+      for (const high of [4, 5, 6, 7]) assert.equal(accepts(`${left}${low}+${right}${high}`), true, `${left}${low}+${right}${high}`);
+    }
+    const refused = [
+      `${left}3`,
+      `${right}4`,
+      `${right}3+${left}4`,
+      `${left}3+${right}3`,
+      `${left}4+${right}4`,
+      `${left}3+${other}4`,
+      `${other}3+${right}4`,
+      `${left}3+${right}4+${other}5`,
+      `${left}3+${left}4+${right}5`,
+      `${left}#3+${right}4`,
+      `${left}3+${right}#4`,
+    ];
+    for (const heard of refused) assert.equal(accepts(heard), false, heard);
+    assert.equal(accepts(null), false);
+  }
+});
+
+test('AC7 level 3 includes a left letter at octave 3 or below and a right letter at octave 4 or above', () => {
+  for (const { hands: { left, right }, includes } of chain('pairs', 'letter', 30)) {
+    const other = [...LETTERS].find((l) => ![left, right].includes(l));
+    for (const key of [`${left}1`, `${left}3`, `${right}4`, `${right}6`]) assert.equal(includes(key), true, key);
+    for (const key of [`${left}4`, `${right}3`, `${other}3`, `${other}4`, `${left}#3`, `${right}#4`, null]) {
+      assert.equal(includes(key), false, String(key));
+    }
+  }
 });
 
 test('names notes by letter and never as Dó Ré Mi in any level', () => {

@@ -7,6 +7,10 @@ const STAFF_RANGES = { treble: [60, 81], bass: [40, 60] };
 const HANDS = ['direita', 'esquerda'];
 const FINGERS = 5;
 const NOTES_PER_POSITION = 4;
+const LEFT_HAND_RANGE = [48, 59];
+const RIGHT_HAND_RANGE = [60, 71];
+const RIGHT_HAND_OCTAVE = 4;
+const HIDING_INTERVALS = [12, 19];
 const CHORDS = [
   { name: 'C', letters: 'C E G' },
   { name: 'G', letters: 'G B D' },
@@ -27,6 +31,12 @@ const anyOctave = (letter) => (heard) => heard?.[0] === letter && heard[1] !== '
 
 const whiteKeys = ([low, high]) =>
   Array.from({ length: high - low + 1 }, (_, i) => low + i).filter(isWhite);
+
+const PAIRS = whiteKeys(LEFT_HAND_RANGE).flatMap((low) =>
+  whiteKeys(RIGHT_HAND_RANGE)
+    .filter((high) => !HIDING_INTERVALS.includes(high - low))
+    .map((high) => ({ left: letterOf(low), right: letterOf(high) })),
+);
 
 const nextNote = ({ previous, random, view, weights }) => {
   const before = previous?.answer;
@@ -94,8 +104,33 @@ const nextChord = ({ previous, random }) => {
   };
 };
 
+export const handOf = (key) => (Number(key.at(-1)) < RIGHT_HAND_OCTAVE ? 'esquerda' : 'direita');
+
+const nextPair = ({ previous, random }) => {
+  const free = PAIRS.filter(({ left, right }) => left !== previous?.hands.left && right !== previous?.hands.right);
+  const hands = choose(free, random);
+  const name = `${hands.left} + ${hands.right}`;
+  const playsLeft = (key) => anyOctave(hands.left)(key) && handOf(key) === 'esquerda';
+  const playsRight = (key) => anyOctave(hands.right)(key) && handOf(key) === 'direita';
+  return {
+    accepts: (heard) => {
+      const keys = heard?.split('+') ?? [];
+      return keys.length === 2 && playsLeft(keys[0]) && playsRight(keys[1]);
+    },
+    includes: (key) => playsLeft(key) || playsRight(key),
+    lingers: (key) => anyOctave(hands.left)(key) || anyOctave(hands.right)(key),
+    title: name,
+    detail: '',
+    answer: name,
+    group: name,
+    staff: null,
+    hands,
+  };
+};
+
 export const LEVELS = {
   notes: { next: nextNote },
   hand: { next: nextHandNote },
+  pairs: { next: nextPair },
   chords: { next: nextChord },
 };

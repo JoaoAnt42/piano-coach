@@ -1,10 +1,12 @@
 import { noteName } from './detector.js';
 import { summarise } from './drill.js';
+import { handOf } from './levels.js';
 import { CLEF_NAMES } from './staff.js';
 
 const PROMPT_NAMES = {
   notes: ({ staff, title }) => (staff ? `${noteName(staff.midi)}, ${CLEF_NAMES[staff.clef]}` : title),
   hand: ({ title, group }) => `${title}, ${group.toLowerCase()}`,
+  pairs: ({ title }) => title,
   chords: ({ title }) => title,
 };
 
@@ -24,8 +26,10 @@ export function reportText(level, events) {
   ].join('\n');
 }
 
-export function wrongKeyText({ staff }, heard) {
-  return `Tocaste ${staff ? heard : heard.replace(/\d+$/, '')}`;
+export function wrongKeyText({ staff, hands }, heard) {
+  const letter = heard.replace(/\d+$/, '');
+  if (hands) return `Tocaste ${letter} na ${handOf(heard)}`;
+  return `Tocaste ${staff ? heard : letter}`;
 }
 
 const FIRST_LEVEL = 'notes';

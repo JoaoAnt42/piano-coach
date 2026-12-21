@@ -151,3 +151,120 @@ test('AC7 reads 1:59 one second into a session and 0:00 once it has run out', ()
   assert.equal(clockText(timeLeft(1000, 121000)), '0:00');
   assert.equal(clockText(timeLeft(1000, 500000)), '0:00');
 });
+
+const NOTE_ORDER = 'CDEFGAB';
+const byPitch = (a, b) => Number(a.at(-1)) * 7 + NOTE_ORDER.indexOf(a[0]) - (Number(b.at(-1)) * 7 + NOTE_ORDER.indexOf(b[0]));
+const joined = (...keys) => keys.sort(byPitch).join('+');
+const pairDrill = () => {
+  const random = seeded(5);
+  return createDrill({ next: (previous) => LEVELS.pairs.next({ previous, random, view: 'letter' }), wrongFrames: 4 });
+};
+const bothKeys = ({ hands: { left, right } }) => joined(`${left}3`, `${right}4`);
+const strangerTo = (...prompts) =>
+  [...NOTE_ORDER].find((l) => prompts.every(({ hands }) => hands.left !== l && hands.right !== l));
+
+test('AC2 a pair needs three frames in a row with both keys, in any octave', () => {
+  const drill = pairDrill();
+  const { left, right } = drill.target.hands;
+  assert.equal(hold(drill, bothKeys(drill.target), 0, 2).length, 0);
+  assert.equal(hold(drill, `${left}3`, 100, 1).length, 0);
+  assert.equal(hold(drill, joined(`${left}2`, `${right}5`), 150, 1).length, 0);
+  assert.equal(hold(drill, joined(`${left}3`, `${right}4`), 200, 1).length, 0);
+  const [event] = hold(drill, joined(`${left}1`, `${right}6`), 250, 1);
+  assert.equal(event?.type, 'hit');
+});
+
+test('AC7 one right key alone is never shown as wrong', () => {
+  for (const side of [['left', 3], ['right', 4]]) {
+    const drill = pairDrill();
+    const prompt = drill.target;
+    assert.deepEqual(hold(drill, `${prompt.hands[side[0]]}${side[1]}`, 0, 30), [], side[0]);
+    assert.equal(drill.target, prompt);
+  }
+});
+
+test('AC7 a key still ringing from the pair before is not shown as wrong', () => {
+  const drill = pairDrill();
+  const first = drill.target;
+  assert.equal(hold(drill, bothKeys(first), 0, 3)[0]?.type, 'hit');
+  const second = drill.target;
+  const { left, right } = first.hands;
+  const ringing = [`${left}3`, `${right}4`, joined(`${left}3`, `${right}4`), joined(`${left}3`, `${second.hands.right}4`)];
+  for (const name of ringing) assert.deepEqual(hold(drill, name, 1000, 30), [], name);
+  assert.equal(drill.target, second);
+});
+
+test('AC3 a wrong key next to a right one gives one misheard with only that key, and the prompt stays', () => {
+  const cases = (prompt) => {
+    const { left, right } = prompt.hands;
+    const x = strangerTo(prompt);
+    return [
+      [joined(`${left}3`, `${x}4`), `${x}4`],
+      [joined(`${x}3`, `${right}4`), `${x}3`],
+      [joined(`${right}3`, `${left}4`), `${right}3`],
+    ];
+  };
+  for (const index of [0, 1, 2]) {
+    const drill = pairDrill();
+    const prompt = drill.target;
+    const [name, heard] = cases(prompt)[index];
+    assert.equal(hold(drill, name, 0, 3).length, 0);
+    assert.deepEqual(hold(drill, name, 150, 1), [{ type: 'misheard', prompt, heard }]);
+    assert.deepEqual(hold(drill, name, 200, 60), []);
+    assert.equal(drill.target, prompt);
+    assert.equal(hold(drill, bothKeys(prompt), 4000, 3)[0]?.type, 'hit');
+  }
+});
+
+test('AC3 counts frames of the wrong key even when the other key changes, and starts again without it', () => {
+  const drill = pairDrill();
+  const prompt = drill.target;
+  const { left, right } = prompt.hands;
+  const x = `${strangerTo(prompt)}4`;
+  const frames = [joined(`${left}3`, x), x, joined(`${right}4`, x), joined(`${left}2`, x)];
+  const events = frames.map((name, i) => drill.hear(name, i * 50)).filter(Boolean);
+  assert.deepEqual(events, [{ type: 'misheard', prompt, heard: x }]);
+
+  const other = pairDrill();
+  const restarted = [x, x, x, `${right}4`, x, x, x].map((name, i) => other.hear(name, i * 50));
+  assert.deepEqual(restarted.filter(Boolean), []);
+  assert.deepEqual(other.hear(x, 400), { type: 'misheard', prompt: other.target, heard: x });
+});
+
+test('AC3 starts counting again when one wrong key gives way to another', () => {
+  const drill = pairDrill();
+  const prompt = drill.target;
+  const [x, y] = [`${strangerTo(prompt)}4`, `${strangerTo(prompt)}5`];
+  const events = [x, x, y, y, y, y].map((name, i) => drill.hear(name, i * 50));
+  assert.deepEqual(events, [null, null, null, null, null, { type: 'misheard', prompt, heard: y }]);
+});
+
+test('AC7 waits for eight frames before showing a wrong key, so a fading key is not shown', () => {
+  const drill = createDrill({ next: () => LEVELS.pairs.next({ previous: null, random: () => 0 }) });
+  const x = `${strangerTo(drill.target)}4`;
+  assert.deepEqual(hold(drill, x, 0, 7), []);
+  assert.equal(hold(drill, x, 350, 1)[0]?.type, 'misheard');
+});
+
+test('AC7 a held pair that fades into another octave is not shown as wrong', () => {
+  const drill = pairDrill();
+  const { left, right } = drill.target.hands;
+  hold(drill, bothKeys(drill.target), 0, 3);
+  assert.deepEqual(hold(drill, joined(`${left}3`, `${right}3`), 150, 30), []);
+});
+
+test('AC3 shows the previous answer as wrong when it is played again after fading', () => {
+  const drill = newDrill();
+  hold(drill, 'C', 0, 3);
+  assert.deepEqual(hold(drill, 'C', 150, 20), []);
+  assert.deepEqual(hold(drill, null, 1150, 7), []);
+  assert.deepEqual(hold(drill, 'C', 1500, 8), []);
+  assert.deepEqual(hold(drill, null, 1900, 8), []);
+  assert.deepEqual(hold(drill, 'C', 2300, 8), [{ type: 'misheard', prompt: G, heard: 'C' }]);
+});
+
+test('AC9 can ask for more frames before accepting', () => {
+  const drill = createDrill({ next: () => C, acceptFrames: 4 });
+  assert.deepEqual(hold(drill, 'C', 0, 3), []);
+  assert.equal(hold(drill, 'C', 150, 1)[0]?.type, 'hit');
+});
