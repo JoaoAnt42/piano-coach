@@ -292,3 +292,56 @@ test('AC4 level 1 gives each key exactly its share of the odds', () => {
   const pickAt = (share) => LEVELS.notes.next({ previous: null, random: () => share, view: 'letter', weights }).title;
   assert.deepEqual([0, 0.49, 0.5, 0.99].map(pickAt), ['A', 'A', 'B', 'G']);
 });
+
+const SONGS = {
+  seven: 'E E G E D C B',
+  smoke: 'B D E B D F E B D E D B',
+  ode: 'E E F G G F E D C C D E E D D',
+};
+
+const walkRiff = (song, count) => {
+  const prompts = [];
+  let previous = null;
+  for (let i = 0; i < count; i++) {
+    previous = LEVELS.riffs.next({ previous, song });
+    prompts.push(previous);
+  }
+  return prompts;
+};
+
+for (const [song, text] of Object.entries(SONGS)) {
+  const letters = text.split(' ');
+
+  test(`AC2 riff ${song} asks for its notes in order and starts again after the last`, () => {
+    const prompts = walkRiff(song, letters.length * 2 + 1);
+    assert.deepEqual(prompts.map((p) => p.answer), [...letters, ...letters, letters[0]]);
+    assert.deepEqual(prompts.map((p) => p.title), [...letters, ...letters, letters[0]]);
+  });
+
+  test(`AC2 riff ${song} marks repeated notes, groups each change and carries the riff`, () => {
+    const prompts = walkRiff(song, letters.length * 2 + 1);
+    prompts.forEach((p, i) => {
+      const at = i % letters.length;
+      const letter = letters[at];
+      const before = letters[(at + letters.length - 1) % letters.length];
+      const repeated = i > 0 && letter === before;
+      const where = `${song} prompt ${i}`;
+      assert.equal(Boolean(p.again), repeated, where);
+      assert.equal(p.detail, repeated ? 'solta e toca outra vez' : '', where);
+      assert.equal(p.group, at === 0 ? null : `${before} → ${letter}`, where);
+      assert.deepEqual([...p.riff.notes], letters, where);
+      assert.equal(p.riff.index, at, where);
+      assert.equal(p.staff, null, where);
+    });
+  });
+
+  test(`AC2 riff ${song} accepts the asked letter in any octave and nothing else`, () => {
+    for (const [i, p] of walkRiff(song, letters.length).entries()) {
+      const letter = letters[i];
+      for (let octave = 1; octave <= 7; octave++) assert.equal(p.accepts(`${letter}${octave}`), true, `${letter}${octave}`);
+      assert.ok([...LETTERS].filter((l) => l !== letter).every((l) => !p.accepts(`${l}4`)), letter);
+      assert.equal(p.accepts(`${letter}#4`), false, `${letter}#4`);
+      assert.equal(p.accepts(null), false);
+    }
+  });
+}

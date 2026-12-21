@@ -129,9 +129,22 @@ const nextPair = ({ previous, random }) => {
   };
 };
 
+export const RIFFS = {};
+
+const nextRiffNote = () => ({
+  title: '',
+  answer: '',
+  detail: '',
+  group: null,
+  staff: null,
+  riff: { notes: [], index: 0 },
+  accepts: () => false,
+});
+
 export const LEVELS = {
   notes: { next: nextNote },
   hand: { next: nextHandNote },
+  riffs: { next: nextRiffNote },
   pairs: { next: nextPair },
   chords: { next: nextChord },
 };
