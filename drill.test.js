@@ -293,3 +293,41 @@ test('AC9 a skip disarms the repeat, so the key still held does not pass the nex
   assert.deepEqual(typesOf(feed(drill, held('E4', 10))).filter(Boolean), []);
   assert.deepEqual(typesOf(feed(drill, pressed('E4'))), [null, null, 'hit']);
 });
+
+test('AC3 starts counting again when one wrong key gives way to another', () => {
+  const drill = pairDrill();
+  const prompt = drill.target;
+  const [x, y] = [`${strangerTo(prompt)}4`, `${strangerTo(prompt)}5`];
+  const events = [x, x, y, y, y, y].map((name, i) => drill.hear(name, i * 50));
+  assert.deepEqual(events, [null, null, null, null, null, { type: 'misheard', prompt, heard: y }]);
+});
+
+test('AC7 waits for eight frames before showing a wrong key, so a fading key is not shown', () => {
+  const drill = createDrill({ next: () => LEVELS.pairs.next({ previous: null, random: () => 0 }) });
+  const x = `${strangerTo(drill.target)}4`;
+  assert.deepEqual(hold(drill, x, 0, 7), []);
+  assert.equal(hold(drill, x, 350, 1)[0]?.type, 'misheard');
+});
+
+test('AC7 a held pair that fades into another octave is not shown as wrong', () => {
+  const drill = pairDrill();
+  const { left, right } = drill.target.hands;
+  hold(drill, bothKeys(drill.target), 0, 3);
+  assert.deepEqual(hold(drill, joined(`${left}3`, `${right}3`), 150, 30), []);
+});
+
+test('AC3 shows the previous answer as wrong when it is played again after fading', () => {
+  const drill = newDrill();
+  hold(drill, 'C', 0, 3);
+  assert.deepEqual(hold(drill, 'C', 150, 20), []);
+  assert.deepEqual(hold(drill, null, 1150, 7), []);
+  assert.deepEqual(hold(drill, 'C', 1500, 8), []);
+  assert.deepEqual(hold(drill, null, 1900, 8), []);
+  assert.deepEqual(hold(drill, 'C', 2300, 8), [{ type: 'misheard', prompt: G, heard: 'C' }]);
+});
+
+test('AC9 can ask for more frames before accepting', () => {
+  const drill = createDrill({ next: () => C, acceptFrames: 4 });
+  assert.deepEqual(hold(drill, 'C', 0, 3), []);
+  assert.equal(hold(drill, 'C', 150, 1)[0]?.type, 'hit');
+});

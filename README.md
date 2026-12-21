@@ -8,7 +8,7 @@ There are four levels. The numbers in between are for levels I haven't built yet
 
 1. **Encontrar a tecla.** It asks for a white key. You see the letter, or the note on a staff in treble or bass clef. With a letter, any octave counts. On a staff, only that exact key counts. A wrong key shows up in red, and it waits until you play the right one. This level remembers your answers (see History below).
 2. **Colocar a mão.** It names a finger and a hand, for example "dedo 3, mão direita", and shows a letter. You put that finger on that key. Then it asks for three more keys within the same five white keys, and after that a new position.
-3. **Uma tecla em cada mão.** It shows two letters, one for each hand, and moves on when both keys sound together. The left hand plays below middle C and the right hand from middle C up, in any octave. A wrong key shows up in red with its side. It never asks for two keys an octave, or an octave and a fifth, apart, because the microphone can't hear the higher one. For the same reason, a wrong key that far above the other one isn't shown in red: the letters just stay.
+3. **Uma tecla em cada mão.** It shows two letters, one for each hand, and moves on when both keys sound together. The left hand plays from C3 to B3 and the right hand from C4 (middle C) to B4. A wrong key shows up in red with its side. When two keys are one or more octaves apart, or an octave and a fifth, the microphone only hears the lower one. The level never asks for those pairs. If you play one anyway, nothing shows in red and the letters just stay.
 
 **Level 10, Acordes.** It asks for C, G, Am or F and times each change from one chord to the next.
 

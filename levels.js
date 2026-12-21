@@ -9,7 +9,7 @@ const FINGERS = 5;
 const NOTES_PER_POSITION = 4;
 const LEFT_HAND_RANGE = [48, 59];
 const RIGHT_HAND_RANGE = [60, 71];
-export const RIGHT_HAND_OCTAVE = 4;
+const RIGHT_HAND_OCTAVE = 4;
 const HIDING_INTERVALS = [12, 19];
 export const RIFFS = {
   seven: { name: 'Seven Nation Army', notes: 'E E G E D C B'.split(' ') },
@@ -109,22 +109,21 @@ const nextChord = ({ previous, random }) => {
   };
 };
 
-const isAt = (letter, onSide) => (key) => anyOctave(letter)(key) && onSide(Number(key[1]));
-const isLeft = (octave) => octave < RIGHT_HAND_OCTAVE;
-const isRight = (octave) => octave >= RIGHT_HAND_OCTAVE;
+export const handOf = (key) => (Number(key.at(-1)) < RIGHT_HAND_OCTAVE ? 'esquerda' : 'direita');
 
 const nextPair = ({ previous, random }) => {
   const free = PAIRS.filter(({ left, right }) => left !== previous?.hands.left && right !== previous?.hands.right);
   const hands = choose(free, random);
   const name = `${hands.left} + ${hands.right}`;
-  const playsLeft = isAt(hands.left, isLeft);
-  const playsRight = isAt(hands.right, isRight);
+  const playsLeft = (key) => anyOctave(hands.left)(key) && handOf(key) === 'esquerda';
+  const playsRight = (key) => anyOctave(hands.right)(key) && handOf(key) === 'direita';
   return {
     accepts: (heard) => {
       const keys = heard?.split('+') ?? [];
       return keys.length === 2 && playsLeft(keys[0]) && playsRight(keys[1]);
     },
     includes: (key) => playsLeft(key) || playsRight(key),
+    lingers: (key) => anyOctave(hands.left)(key) || anyOctave(hands.right)(key),
     title: name,
     detail: '',
     answer: name,

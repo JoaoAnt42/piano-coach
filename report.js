@@ -1,6 +1,6 @@
 import { noteName } from './detector.js';
 import { summarise } from './drill.js';
-import { RIGHT_HAND_OCTAVE } from './levels.js';
+import { handOf } from './levels.js';
 import { CLEF_NAMES } from './staff.js';
 
 const titleOf = ({ title }) => title;
@@ -30,8 +30,8 @@ export function reportText(level, events) {
 }
 
 export function wrongKeyText({ staff, hands }, heard) {
-  const [, letter, octave] = heard.match(/^(\D+)(\d+)$/);
-  if (hands) return `Tocaste ${letter} na ${octave < RIGHT_HAND_OCTAVE ? 'esquerda' : 'direita'}`;
+  const letter = heard.replace(/\d+$/, '');
+  if (hands) return `Tocaste ${letter} na ${handOf(heard)}`;
   return `Tocaste ${staff ? heard : letter}`;
 }
 

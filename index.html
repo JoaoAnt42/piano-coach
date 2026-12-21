@@ -58,7 +58,7 @@
       <legend>Nível</legend>
       <label class="choice"><input type="radio" name="level" value="notes" checked><span>1. Encontrar a tecla<small>Uma tecla branca de cada vez</small></span></label>
       <label class="choice"><input type="radio" name="level" value="hand"><span>2. Colocar a mão<small>Um dedo numa tecla, depois mais três sem mexer a mão</small></span></label>
-      <label class="choice"><input type="radio" name="level" value="pairs"><span>3. Uma tecla em cada mão<small>Esquerda abaixo do C do meio, direita a partir dele</small></span></label>
+      <label class="choice"><input type="radio" name="level" value="pairs"><span>3. Uma tecla em cada mão<small>Esquerda do C3 ao B3, direita do C4 (o C do meio) ao B4</small></span></label>
       <label class="choice"><input type="radio" name="level" value="chords"><span>10. Acordes<small>C, G, Am e F</small></span></label>
     </fieldset>
     <fieldset id="views">
@@ -111,6 +111,7 @@ import { CLEF_NAMES, renderStaff } from './staff.js';
 const LEVEL_NAMES = { notes: 'Encontrar a tecla', hand: 'Colocar a mão', pairs: 'Uma tecla em cada mão', chords: 'Acordes' };
 const VIEW_NAMES = { letter: 'letra', ...CLEF_NAMES };
 const MARKS_WRONG_KEYS = ['notes', 'pairs'];
+const ACCEPT_FRAMES = { pairs: 4 };
 const WRONG_FRAMES = { notes: 4 };
 const TICK_MS = 200;
 const RESULT_GUARD_MS = 800;
@@ -221,6 +222,7 @@ const start = async (chosenSession) => {
   recorder = savesHistory ? createRecorder({ view, send: (answer) => sendAnswer(answer), now: Date.now }) : null;
   drill = createDrill({
     next: (previous) => LEVELS[level].next({ previous, random: Math.random, view, weights }),
+    acceptFrames: ACCEPT_FRAMES[level],
     wrongFrames: WRONG_FRAMES[level],
   });
   showOpening('A medir o ruído. Fica em silêncio.');
