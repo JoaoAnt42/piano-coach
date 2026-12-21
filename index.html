@@ -30,6 +30,8 @@
   #pair span { display: block; font-size: 1.5rem; color: var(--dim); }
   #pair strong { display: block; font-size: clamp(6rem, 32vw, 12rem); line-height: 1.1; }
   .stage.ok #title, .stage.ok #staff, .stage.ok #pair { color: var(--ok); }
+  #riff { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin-top: 12px; font-size: 1.5rem; color: var(--dim); }
+  #riff [aria-current="true"] { color: var(--ink); font-weight: 700; text-decoration: underline; text-underline-offset: 6px; }
   #detail { font-size: 1.5rem; color: var(--dim); margin-top: 12px; min-height: 3.6rem; }
   #detail.wrong { color: var(--wrong); font-size: 2.5rem; font-weight: 600; }
   .status { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; font-variant-numeric: tabular-nums; }
@@ -58,7 +60,8 @@
       <legend>Nível</legend>
       <label class="choice"><input type="radio" name="level" value="notes" checked><span>1. Encontrar a tecla<small>Uma tecla branca de cada vez</small></span></label>
       <label class="choice"><input type="radio" name="level" value="hand"><span>2. Colocar a mão<small>Um dedo numa tecla, depois mais três sem mexer a mão</small></span></label>
-      <label class="choice"><input type="radio" name="level" value="pairs"><span>3. Uma tecla em cada mão<small>Esquerda do C3 ao B3, direita do C4 (o C do meio) ao B4</small></span></label>
+      <label class="choice"><input type="radio" name="level" value="riffs"><span>3. Riffs de músicas<small>As notas de um riff, pela ordem, sem ritmo</small></span></label>
+      <label class="choice"><input type="radio" name="level" value="pairs"><span>4. Uma tecla em cada mão<small>Esquerda do C3 ao B3, direita do C4 (o C do meio) ao B4</small></span></label>
       <label class="choice"><input type="radio" name="level" value="chords"><span>10. Acordes<small>C, G, Am e F</small></span></label>
     </fieldset>
     <fieldset id="views">
@@ -66,6 +69,12 @@
       <label class="choice"><input type="radio" name="view" value="letter" checked><span>Letra</span></label>
       <label class="choice"><input type="radio" name="view" value="treble"><span>Clave de sol</span></label>
       <label class="choice"><input type="radio" name="view" value="bass"><span>Clave de fá</span></label>
+    </fieldset>
+    <fieldset id="songs">
+      <legend>Música</legend>
+      <label class="choice"><input type="radio" name="song" value="seven" checked><span>Seven Nation Army</span></label>
+      <label class="choice"><input type="radio" name="song" value="smoke"><span>Smoke on the Water</span></label>
+      <label class="choice"><input type="radio" name="song" value="ode"><span>Hino da Alegria</span></label>
     </fieldset>
     <p id="error" role="alert"></p>
     <div class="actions"><button class="main" id="start">Começar</button></div>
@@ -79,6 +88,7 @@
       <div id="title">…</div>
       <div id="staff" hidden></div>
       <div id="pair" hidden><div><span>Esquerda</span><strong id="left"></strong></div><div><span>Direita</span><strong id="right"></strong></div></div>
+      <div id="riff" hidden></div>
       <div id="detail">Silêncio</div>
     </div>
     <div class="actions">
@@ -102,22 +112,24 @@ import { readProgress, sendAnswer } from './api.js';
 import { createMicSource, MutedMicrophoneError } from './mic-source.js';
 import { chromaFromSpectrum, matchChord, matchNote, matchPair } from './detector.js';
 import { SESSION_MS, clockText, createDrill, timeLeft } from './drill.js';
-import { LEVELS } from './levels.js';
+import { LEVELS, RIFFS } from './levels.js';
 import { keyWeights } from './progress.js';
 import { createRecorder } from './recorder.js';
 import { seconds, sessionText, wrongKeyText } from './report.js';
 import { CLEF_NAMES, renderStaff } from './staff.js';
 
-const LEVEL_NAMES = { notes: 'Encontrar a tecla', hand: 'Colocar a mão', pairs: 'Uma tecla em cada mão', chords: 'Acordes' };
+const LEVEL_NAMES = { notes: 'Encontrar a tecla', hand: 'Colocar a mão', riffs: 'Riffs de músicas', pairs: 'Uma tecla em cada mão', chords: 'Acordes' };
 const VIEW_NAMES = { letter: 'letra', ...CLEF_NAMES };
-const MARKS_WRONG_KEYS = ['notes', 'pairs'];
+const RESULT_CHOICES = { notes: ({ view }) => VIEW_NAMES[view], riffs: ({ song }) => RIFFS[song].name };
+const MARKS_WRONG_KEYS = ['notes', 'riffs', 'pairs'];
 const ACCEPT_FRAMES = { pairs: 4 };
-const WRONG_FRAMES = { notes: 4 };
+const WRONG_FRAMES = { notes: 4, riffs: 4 };
 const TICK_MS = 200;
 const RESULT_GUARD_MS = 800;
 const LISTENERS = {
   notes: matchNote,
   hand: matchNote,
+  riffs: matchNote,
   pairs: matchPair,
   chords: (...frame) => matchChord(chromaFromSpectrum(...frame)),
 };
@@ -140,7 +152,21 @@ let progress = null;
 
 const showClock = (ms) => ($('clock').textContent = clockText(ms));
 
-const syncViews = () => ($('views').hidden = chosen('level') !== 'notes');
+const CHOICES_FOR = { views: 'notes', songs: 'riffs' };
+
+const syncChoices = () => Object.entries(CHOICES_FOR).forEach(([id, level]) => ($(id).hidden = chosen('level') !== level));
+
+const showRiff = (riff) => {
+  $('riff').hidden = !riff;
+  $('riff').replaceChildren(
+    ...(riff?.notes ?? []).map((letter, index) => {
+      const note = document.createElement('span');
+      note.textContent = letter;
+      if (index === riff.index) note.setAttribute('aria-current', 'true');
+      return note;
+    }),
+  );
+};
 
 const showPrompt = (prompt) => {
   const { staff, hands } = prompt;
@@ -149,6 +175,7 @@ const showPrompt = (prompt) => {
   $('staff').hidden = !staff;
   $('staff').innerHTML = staff ? renderStaff(staff) : '';
   $('pair').hidden = !hands;
+  showRiff(prompt.riff);
   $('left').textContent = hands?.left ?? '';
   $('right').textContent = hands?.right ?? '';
   $('detail').textContent = prompt.detail;
@@ -160,6 +187,7 @@ const showOpening = (detail) => {
   $('title').textContent = '…';
   $('staff').hidden = true;
   $('pair').hidden = true;
+  showRiff(null);
   $('staff').innerHTML = '';
   $('detail').textContent = detail;
   $('detail').classList.remove('wrong');
@@ -207,7 +235,7 @@ const start = async (chosenSession) => {
   if (mine !== attempt) return;
 
   session = chosenSession;
-  const { level, view } = session;
+  const { level, view, song } = session;
   const marksWrongKeys = MARKS_WRONG_KEYS.includes(level);
   const savesHistory = level === 'notes';
   lastHeard = null;
@@ -221,13 +249,13 @@ const start = async (chosenSession) => {
   const weights = keyWeights(progress);
   recorder = savesHistory ? createRecorder({ view, send: (answer) => sendAnswer(answer), now: Date.now }) : null;
   drill = createDrill({
-    next: (previous) => LEVELS[level].next({ previous, random: Math.random, view, weights }),
+    next: (previous) => LEVELS[level].next({ previous, random: Math.random, view, song, weights }),
     acceptFrames: ACCEPT_FRAMES[level],
     wrongFrames: WRONG_FRAMES[level],
   });
   showOpening('A medir o ruído. Fica em silêncio.');
 
-  const onFrame = ({ now, level: volume, heard }) => {
+  const onFrame = ({ now, level: volume, heard, attack }) => {
     if (mine !== attempt || !active) return;
     if (timeLeft(startedAt, now) === 0) {
       endSession(mine);
@@ -238,7 +266,7 @@ const start = async (chosenSession) => {
     $('level').style.transform = `scaleX(${Math.min(1, Math.sqrt(volume) * 2)})`;
     $('level').classList.toggle('open', Boolean(heard));
 
-    const event = drill.hear(heard, now);
+    const event = drill.hear(heard, now, attack);
     if (event) recorder?.record(event);
     if (event?.type === 'misheard' && marksWrongKeys) markWrong(event.prompt, event.heard);
     if (event?.type !== 'hit') return;
@@ -284,8 +312,8 @@ const endSession = async (mine) => {
   const { events } = drill;
   const finishing = recorder;
   const earlier = progress;
-  const viewName = level === 'notes' ? `, ${VIEW_NAMES[session.view]}` : '';
-  document.querySelector('#result h1').textContent = `Resultado: ${LEVEL_NAMES[level]}${viewName}`;
+  const choice = RESULT_CHOICES[level]?.(session);
+  document.querySelector('#result h1').textContent = `Resultado: ${LEVEL_NAMES[level]}${choice ? `, ${choice}` : ''}`;
   $('report').textContent = 'A fechar a sessão…';
   setResultBusy(true);
   show('result');
@@ -300,9 +328,14 @@ const endSession = async (mine) => {
 
 const setResultBusy = (busy) => ['copy', 'menu', 'again'].forEach((id) => ($(id).disabled = busy));
 
-const startChosen = () => start({ level: chosen('level'), view: chosen('level') === 'notes' ? chosen('view') : 'letter' });
+const startChosen = () =>
+  start({
+    level: chosen('level'),
+    view: chosen('level') === 'notes' ? chosen('view') : 'letter',
+    song: chosen('level') === 'riffs' ? chosen('song') : null,
+  });
 
-document.querySelectorAll('input[name="level"]').forEach((input) => (input.onchange = syncViews));
+document.querySelectorAll('input[name="level"]').forEach((input) => (input.onchange = syncChoices));
 $('start').onclick = startChosen;
 $('again').onclick = () => start(session);
 $('menu').onclick = () => show('intro');
@@ -332,7 +365,7 @@ $('copy').onclick = async () => {
   }
   setTimeout(() => ($('copy').textContent = 'Copiar'), 1500);
 };
-syncViews();
+syncChoices();
 </script>
 </body>
 </html>

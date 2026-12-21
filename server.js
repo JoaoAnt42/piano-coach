@@ -10,6 +10,7 @@ import { MAX_WRONG } from './recorder.js';
 export const PAGE_FILES = [
   'index.html',
   'api.js',
+  'attack.js',
   'detector.js',
   'drill.js',
   'levels.js',
