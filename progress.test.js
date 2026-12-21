@@ -69,3 +69,8 @@ test('AC10 gives no weights for a history that could not be read or is empty', (
   assert.equal(keyWeights(null).size, 0);
   assert.equal(keyWeights([]).size, 0);
 });
+
+test('AC4 gives every key the same weight when the typical time is zero', () => {
+  const entry = (asked) => ({ asked, averageMs: 0, wrongShare: 0 });
+  assert.deepEqual([...keyWeights([entry('A'), entry('B')]).values()], [1, 1]);
+});

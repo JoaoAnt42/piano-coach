@@ -123,11 +123,11 @@ export function createServer({ history, root }) {
   });
 }
 
-const databasePath = () =>
+export const databasePath = () =>
   process.env.PIANO_COACH_DB ??
   join(process.env.XDG_DATA_HOME ?? join(homedir(), '.local', 'share'), 'piano-coach', 'history.db');
 
-function openOrNull() {
+export function openOrNull() {
   try {
     return openHistory(databasePath());
   } catch (error) {

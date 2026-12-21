@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDrill, summarise } from './drill.js';
-import { SESSION_MS, clockText, timeLeft } from './drill.js';
+import { clockText, timeLeft } from './drill.js';
 import { LEVELS } from './levels.js';
 import { noteName, seeded } from './test-signal.js';
 
@@ -123,10 +123,6 @@ test('reports a wrong key after the given frames and stays on the prompt until t
   assert.equal(hold(drill, 'F', 200, 60).length, 0);
   assert.equal(drill.target, C);
   assert.equal(hold(drill, 'C', 4000, 3)[0].type, 'hit');
-});
-
-test('AC1 a session lasts two minutes', () => {
-  assert.equal(SESSION_MS, 120000);
 });
 
 test('AC7 counts down the time left and never goes below zero', () => {

@@ -65,7 +65,7 @@ test('AC3 sends at most 50 wrong keys, as the server allows', () => {
   for (let i = 0; i < 60; i++) recorder.record(misheard(e, 'F4'));
   recorder.record(hit(e, 1000));
   assert.equal(sent.length, 1);
-  assert.ok(sent[0].wrong.length > 0 && sent[0].wrong.length <= 50, String(sent[0].wrong.length));
+  assert.equal(sent[0].wrong.length, 50);
 });
 
 test('AC6 counts the answers that failed to send, without sending them again', async () => {

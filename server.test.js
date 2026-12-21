@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openHistory } from './history.js';
-import { PAGE_FILES, createServer } from './server.js';
+import { PAGE_FILES, createServer, databasePath, openOrNull } from './server.js';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const JSON_TYPE = 'application/json';
@@ -245,4 +245,18 @@ test('AC9 does not serve anything outside the folder, also when the path is enco
     assert.equal(res.status, 404, path);
     assert.doesNotMatch(res.body.toString(), /SECRET|root:/, path);
   }
+});
+
+test('AC3 keeps the history in the data folder unless told otherwise, also when a variable is empty', () => {
+  const inHome = join(homedir(), '.local', 'share', 'piano-coach', 'history.db');
+  assert.equal(databasePath({}), inHome);
+  assert.equal(databasePath({ XDG_DATA_HOME: '', PIANO_COACH_DB: '' }), inHome);
+  assert.equal(databasePath({ XDG_DATA_HOME: '/data' }), join('/data', 'piano-coach', 'history.db'));
+  assert.equal(databasePath({ XDG_DATA_HOME: '/data', PIANO_COACH_DB: '/x/y.db' }), '/x/y.db');
+});
+
+test('AC11 carries on without a history when the database cannot be opened', (t) => {
+  t.mock.method(console, 'error', () => {});
+  assert.equal(openOrNull(join(fileURLToPath(import.meta.url), 'history.db')), null);
+  assert.equal(console.error.mock.callCount(), 1);
 });
