@@ -12,7 +12,7 @@ When you finish, the summary lists the slowest answers first.
 
 It's a prototype:
 
-- I've only tested the detection on recorded piano samples so far. I haven't tried it on a real piano.
+- I've tried level 1 with letters on a real piano, and it works. The staff view and levels 2 and 3 are only tested on recorded piano samples so far.
 - The microphone can't tell which finger or hand you used. In level 2 the page shows the finger after you play the note, so you can check yourself.
 - Two keys at once can pass as one of them.
 - It needs a quiet room, no backing track and no sustain pedal.
