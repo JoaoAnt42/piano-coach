@@ -40,6 +40,7 @@ npm test
 - `noise-gate.js`: sets the noise gate and spots a muted microphone
 - `levels.js`: picks the next prompt for each level
 - `drill.js`: counts the frames that make a hit, times the answers, builds the summary
+- `report.js`: writes the summary text
 - `staff.js`: draws the staff, the clef and the note as SVG
 - `mic-source.js`: reads the microphone. A MIDI version would replace this file
 - `index.html`: the page

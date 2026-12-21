@@ -1,9 +1,9 @@
 import { noteName } from './detector.js';
+import { CLEF_NAMES } from './staff.js';
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
 const WHITE_PITCHES = [0, 2, 4, 5, 7, 9, 11];
 const STAFF_RANGES = { treble: [60, 81], bass: [40, 60] };
-const CLEF_NAMES = { treble: 'clave de sol', bass: 'clave de fá' };
 const HANDS = ['direita', 'esquerda'];
 const FINGERS = 5;
 const NOTES_PER_POSITION = 4;

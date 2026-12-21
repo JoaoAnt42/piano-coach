@@ -3,9 +3,11 @@ const CLEF_PATHS = {
   bass: 'M50 123Q216 231 288 301Q336 348 373 408Q410 469 432 536Q453 603 453 669Q453 728 435 774Q417 819 383 845Q349 871 302 871Q284 871 264 867Q245 863 224 855Q181 839 158 814Q135 788 135 765Q135 756 143 752Q151 748 158 748Q168 748 183 752Q190 754 196 755Q203 756 210 756Q248 756 272 734Q296 711 296 674Q296 638 266 612Q236 586 195 586Q146 586 111 617Q76 648 76 697Q76 756 109 802Q142 848 198 874Q255 900 324 900Q400 900 460 867Q520 834 556 776Q591 719 591 646Q591 551 538 464Q511 419 476 379Q442 339 389 298Q336 256 256 208Q176 160 57 101ZM648 496Q632 511 632 534Q632 557 648 573Q664 589 687 589Q710 589 726 573Q742 557 742 534Q742 511 726 496Q710 480 687 480Q664 480 648 496ZM648 716Q632 731 632 754Q632 777 648 793Q664 809 687 809Q710 809 726 793Q742 777 742 754Q742 731 726 716Q710 700 687 700Q664 700 648 716Z',
 };
 
+export const CLEF_NAMES = { treble: 'clave de sol', bass: 'clave de fá' };
+
 const CLEFS = {
-  treble: { bottomMidi: 64, label: 'clave de sol', anchorStep: 2, anchorGlyphY: 250, x: 14 },
-  bass: { bottomMidi: 43, label: 'clave de fá', anchorStep: 6, anchorGlyphY: 644, x: 12 },
+  treble: { bottomMidi: 64, anchorStep: 2, anchorGlyphY: 250, x: 14 },
+  bass: { bottomMidi: 43, anchorStep: 6, anchorGlyphY: 644, x: 12 },
 };
 
 const WHITE_INDEX = [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6];
@@ -42,7 +44,7 @@ function wholeNote(cx, cy) {
 }
 
 export function renderStaff({ clef, midi }) {
-  const { label, anchorStep, anchorGlyphY, x } = CLEFS[clef];
+  const { anchorStep, anchorGlyphY, x } = CLEFS[clef];
   const step = staffStep(midi, clef);
   const lines = [0, 2, 4, 6, 8].map((s) => line(s, 4, WIDTH - 4)).join('');
   const ledgers = [];
@@ -51,7 +53,7 @@ export function renderStaff({ clef, midi }) {
   const ledgerLines = ledgers.map((s) => line(s, NOTE_X - LEDGER_HALF, NOTE_X + LEDGER_HALF, 'ledger')).join('');
   const clefTransform = `translate(${x} ${stepY(anchorStep) + anchorGlyphY * GLYPH_SCALE}) scale(${GLYPH_SCALE} -${GLYPH_SCALE})`;
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${stepY(BOTTOM_STEP)}" role="img" aria-label="Pauta em ${label} com uma nota" fill="none" stroke="currentColor" stroke-width="1.6">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${stepY(BOTTOM_STEP)}" role="img" aria-label="Pauta em ${CLEF_NAMES[clef]} com uma nota" fill="none" stroke="currentColor" stroke-width="1.6">` +
     lines +
     ledgerLines +
     `<path fill="currentColor" stroke="none" transform="${clefTransform}" d="${CLEF_PATHS[clef]}"/>` +

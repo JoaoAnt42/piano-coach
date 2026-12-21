@@ -89,26 +89,21 @@
 <script type="module">
 import { createMicSource, MutedMicrophoneError } from './mic-source.js';
 import { chromaFromSpectrum, matchChord, matchNote } from './detector.js';
-import { createDrill, summarise } from './drill.js';
+import { createDrill } from './drill.js';
 import { LEVELS } from './levels.js';
-import { renderStaff } from './staff.js';
+import { reportText, seconds } from './report.js';
+import { CLEF_NAMES, renderStaff } from './staff.js';
 
 const LEVEL_NAMES = { notes: 'Encontrar a tecla', hand: 'Colocar a mão', chords: 'Acordes' };
-const VIEW_NAMES = { letter: 'letra', treble: 'clave de sol', bass: 'clave de fá' };
+const VIEW_NAMES = { letter: 'letra', ...CLEF_NAMES };
 const LISTENERS = {
   notes: matchNote,
   hand: matchNote,
   chords: (db, sampleRate, fftSize) => matchChord(chromaFromSpectrum(db, sampleRate, fftSize)),
 };
-const PROMPT_NAMES = {
-  notes: (p) => (p.staff ? p.group : p.answer),
-  hand: (p) => `${p.title}, ${p.group.toLowerCase()}`,
-  chords: (p) => p.title,
-};
 
 const $ = (id) => document.getElementById(id);
 const show = (id) => ['intro', 'play', 'result'].forEach((s) => ($(s).hidden = s !== id));
-const seconds = (ms) => `${(ms / 1000).toFixed(1).replace('.', ',')} s`;
 const chosen = (name) => document.querySelector(`input[name="${name}"]:checked`).value;
 
 let attempt = 0;
@@ -159,18 +154,6 @@ const release = async () => {
   wakeLock = null;
   active = false;
   await Promise.allSettled([closing?.stop(), lock?.release()]);
-};
-
-const report = () => {
-  const s = summarise(drill.events);
-  const name = PROMPT_NAMES[session.level];
-  const lines = [`Apanhados: ${s.hits}`, `Não apanhados: ${s.missed.length}`];
-  s.missed.forEach((e) => lines.push(`  ${name(e.prompt)}, ouvi ${e.heard ?? 'nada'}`));
-  lines.push(`Ouvi outra coisa: ${s.misheard.length}`);
-  s.misheard.forEach((e) => lines.push(`  pedi ${name(e.prompt)}, ouvi ${e.heard}`));
-  if (s.groups.length) lines.push('', 'Tempo médio, do mais lento para o mais rápido:');
-  s.groups.forEach((g) => lines.push(`  ${g.group}: ${seconds(g.averageMs)} (${g.count}x)`));
-  return lines.join('\n');
 };
 
 const failureText = (error) => {
@@ -237,21 +220,19 @@ $('start').onclick = startChosen;
 $('again').onclick = () => start(session);
 $('menu').onclick = () => show('intro');
 $('skip').onclick = () => {
-  if (!active) return;
   const event = drill.skip(lastHeard);
   lastHeard = null;
   showPlayed(event.prompt, null);
   showPrompt(drill.target);
 };
 $('finish').onclick = async () => {
+  attempt++;
   if (!active) {
-    attempt++;
     show('intro');
     return;
   }
-  attempt++;
   await release();
-  $('report').textContent = report();
+  $('report').textContent = reportText(session.level, drill.events);
   const viewName = session.level === 'notes' ? `, ${VIEW_NAMES[session.view]}` : '';
   document.querySelector('#result h1').textContent = `Resultado: ${LEVEL_NAMES[session.level]}${viewName}`;
   show('result');

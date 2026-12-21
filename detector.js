@@ -41,6 +41,7 @@ const MISSING_HARMONIC_PENALTY = 0.1;
 const HARMONIC_TOLERANCE = 0.45;
 const MIN_NOTE_SCORE = 0.5;
 const FUNDAMENTAL_OPTIONAL_BELOW = 55;
+const SCORE_TIE = 1e-9;
 
 const midiOf = (hz) => 69 + 12 * Math.log2(hz / 440);
 
@@ -111,7 +112,7 @@ export function matchNote(db, sampleRate, fftSize) {
   let best = null;
   for (let midi = LOWEST_NOTE; midi <= HIGHEST_NOTE; midi++) {
     const score = noteScore(peaks, total, midi);
-    if (!best || score > best.score) best = { name: noteName(midi), midi, score };
+    if (!best || score > best.score - SCORE_TIE) best = { name: noteName(midi), midi, score };
   }
   return best.score >= MIN_NOTE_SCORE ? best : null;
 }

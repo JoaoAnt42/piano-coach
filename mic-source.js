@@ -18,17 +18,17 @@ export async function createMicSource({ listen, onFrame }) {
   const releaseStream = () => stream.getTracks().forEach((track) => track.stop());
 
   let context;
+  let analyser;
   try {
     context = new AudioContext();
     await context.resume();
+    analyser = new AnalyserNode(context, { fftSize: FFT_SIZE, smoothingTimeConstant: 0 });
+    context.createMediaStreamSource(stream).connect(analyser);
   } catch (error) {
     releaseStream();
     await context?.close().catch(() => {});
     throw error;
   }
-
-  const analyser = new AnalyserNode(context, { fftSize: FFT_SIZE, smoothingTimeConstant: 0 });
-  context.createMediaStreamSource(stream).connect(analyser);
 
   const spectrum = new Float32Array(analyser.frequencyBinCount);
   const wave = new Float32Array(2048);
@@ -54,7 +54,8 @@ export async function createMicSource({ listen, onFrame }) {
         if (now - startedAt < NOISE_SAMPLE_MS) return;
         gate = noiseGate(noise);
         if (gate === null) {
-          stop().then(() => reject(new MutedMicrophoneError()), reject);
+          reject(new MutedMicrophoneError());
+          stop().catch(() => {});
           return;
         }
         resolve({ stop });
