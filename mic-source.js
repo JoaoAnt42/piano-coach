@@ -3,6 +3,7 @@ import { noiseFloor } from './noise-floor.js';
 const FFT_SIZE = 16384;
 const FRAME_MS = 50;
 const NOISE_SAMPLE_MS = 1000;
+const SILENT_START_MS = 1500;
 
 export class MutedMicrophoneError extends Error {
   constructor() {
@@ -32,7 +33,8 @@ export async function createMicSource({ listen, onFrame }) {
 
   const spectrum = new Float32Array(analyser.frequencyBinCount);
   const wave = new Float32Array(2048);
-  const startedAt = performance.now();
+  const openedAt = performance.now();
+  let startedAt = openedAt;
   const windowMs = (FFT_SIZE / context.sampleRate) * 1000;
   const noise = [];
   let floor = null;
@@ -50,6 +52,8 @@ export async function createMicSource({ listen, onFrame }) {
       analyser.getFloatFrequencyData(spectrum);
 
       if (floor === null) {
+        const silent = spectrum.every((level) => level === -Infinity);
+        if (silent && now - openedAt < SILENT_START_MS) startedAt = now;
         if (now - startedAt < windowMs) return;
         noise.push(spectrum.slice());
         if (now - startedAt < windowMs + NOISE_SAMPLE_MS) return;

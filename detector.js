@@ -37,6 +37,7 @@ const LOWEST_NOTE = 36;
 const HIGHEST_NOTE = 88;
 const NOTE_HARMONICS = 10;
 const CHECKED_HARMONICS = 3;
+const MIN_MATCHED_HARMONICS = 2;
 const MISSING_HARMONIC_PENALTY = 0.1;
 const HARMONIC_TOLERANCE = 0.45;
 const MIN_NOTE_SCORE = 0.5;
@@ -89,14 +90,18 @@ const loudestNear = (peaks, midi) =>
 
 const noteScore = (peaks, total, root) => {
   let matched = 0;
+  let count = 0;
   let penalty = 0;
   for (let harmonic = 1; harmonic <= NOTE_HARMONICS; harmonic++) {
     const peak = loudestNear(peaks, root + 12 * Math.log2(harmonic));
-    if (peak) matched += peak.amplitude;
-    else if (harmonic <= CHECKED_HARMONICS && !(harmonic === 1 && root < FUNDAMENTAL_OPTIONAL_BELOW))
+    if (peak) {
+      matched += peak.amplitude;
+      count += 1;
+    } else if (harmonic <= CHECKED_HARMONICS && !(harmonic === 1 && root < FUNDAMENTAL_OPTIONAL_BELOW)) {
       penalty += MISSING_HARMONIC_PENALTY;
+    }
   }
-  return matched / total - penalty;
+  return count >= MIN_MATCHED_HARMONICS ? matched / total - penalty : 0;
 };
 
 export const noteName = (midi) => `${PITCHES[midi % 12]}${Math.floor(midi / 12) - 1}`;
