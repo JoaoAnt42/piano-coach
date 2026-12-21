@@ -55,3 +55,18 @@ test('the first two frames are never an attack', () => {
   const heard = createAttackDetector();
   assert.deepEqual(loudening.map(heard), [false, false, true]);
 });
+
+const attackAt = (...gains) => {
+  const key = tones([KEY]).subarray(0, FRAME);
+  return gains.map((gain) => key.map((x) => x * gain * QUIET)).map(createAttackDetector()).at(-1);
+};
+
+test('a rise just above the threshold is an attack and one just below is not', () => {
+  assert.equal(attackAt(1, 1, 1.18), true);
+  assert.equal(attackAt(1, 1, 1.12), false);
+});
+
+test('a rise counts against the lower of the last two frames, whichever it is', () => {
+  assert.equal(attackAt(1, 1.1, 1.2), true);
+  assert.equal(attackAt(2, 1, 1.2), true);
+});

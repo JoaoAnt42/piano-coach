@@ -331,3 +331,20 @@ test('AC9 can ask for more frames before accepting', () => {
   assert.deepEqual(hold(drill, 'C', 0, 3), []);
   assert.equal(hold(drill, 'C', 150, 1)[0]?.type, 'hit');
 });
+
+test('AC9 two wrong keys in a row while the right one is held do not pass the repeat', () => {
+  const twoWrong = [...held('E4', 2), ['F4', true], ...held('F4', 5), ['F4', true], ...held('G4', 8), ...held('E4', 10)];
+  const drill = repeatingDrill();
+  assert.deepEqual(typesOf(feed(drill, twoWrong)).filter((type) => type === 'hit'), []);
+  assert.deepEqual(typesOf(feed(drill, pressed('E4'))), [null, null, 'hit']);
+});
+
+test('AC4 the right key pressed after a wrong one passes, though the wrong one is still heard for a few frames', () => {
+  const results = feed(repeatingDrill(), [...held('F4', 3), ['F4', true], ...held('F4', 3), ...held('E4', 3)]);
+  assert.equal(results.at(-1)?.type, 'hit');
+});
+
+test('AC4 a second press starts the count again', () => {
+  const results = feed(repeatingDrill(), [['E4', true], ['E4'], ['E4', true], ...held('E4', 2)]);
+  assert.deepEqual(typesOf(results), [null, null, null, null, 'hit']);
+});
