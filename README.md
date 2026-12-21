@@ -4,7 +4,7 @@ A web page that asks for something to play, listens through the microphone and m
 
 There are three levels:
 
-1. **Encontrar a tecla.** It asks for a white key. You see the letter, or the note on a staff in treble or bass clef. With a letter, any octave counts. On a staff, only that exact key counts.
+1. **Encontrar a tecla.** It asks for a white key. You see the letter, or the note on a staff in treble or bass clef. With a letter, any octave counts. On a staff, only that exact key counts. A wrong key shows up in red, and it waits until you play the right one.
 2. **Colocar a mão.** It names a finger and a hand, for example "dedo 3, mão direita", and shows a letter. You put that finger on that key. Then it asks for three more keys within the same five white keys, and after that a new position.
 3. **Acordes.** It asks for C, G, Am or F and times each change from one chord to the next.
 

@@ -118,7 +118,8 @@ test('a skip counts as one of the four notes of a hand position', () => {
 test('reports a wrong key after the given frames and stays on the prompt until the right one', () => {
   const drill = createDrill({ next: (previous) => (previous === C ? G : C), wrongFrames: 4 });
   assert.equal(hold(drill, 'F', 0, 3).length, 0);
-  assert.deepEqual(hold(drill, 'F', 150, 60), [{ type: 'misheard', prompt: C, heard: 'F' }]);
+  assert.deepEqual(hold(drill, 'F', 150, 1), [{ type: 'misheard', prompt: C, heard: 'F' }]);
+  assert.equal(hold(drill, 'F', 200, 60).length, 0);
   assert.equal(drill.target, C);
   assert.equal(hold(drill, 'C', 4000, 3)[0].type, 'hit');
 });

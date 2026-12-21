@@ -1,7 +1,7 @@
 const ACCEPT_FRAMES = 3;
-const MISHEARD_FRAMES = 8;
+const WRONG_FRAMES = 8;
 
-export function createDrill({ next }) {
+export function createDrill({ next, wrongFrames = WRONG_FRAMES }) {
   const events = [];
   let previous = null;
   let target = next(null);
@@ -34,7 +34,7 @@ export function createDrill({ next }) {
       }
       const repeated = name === wrong.name ? wrong.frames + 1 : 1;
       wrong = isWrong(name) ? { name, frames: repeated } : { name: null, frames: 0 };
-      if (wrong.frames === MISHEARD_FRAMES) {
+      if (wrong.frames === wrongFrames) {
         const event = { type: 'misheard', prompt: target, heard: name };
         events.push(event);
         return event;

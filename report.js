@@ -24,6 +24,6 @@ export function reportText(level, events) {
   ].join('\n');
 }
 
-export function wrongKeyText() {
-  return '';
+export function wrongKeyText({ staff }, heard) {
+  return `Tocaste ${staff ? heard : heard.replace(/\d+$/, '')}`;
 }

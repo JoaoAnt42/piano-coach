@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Treino de piano</title>
 <style>
-  :root { --bg: #14161a; --ink: #f1efe9; --dim: #979ba5; --line: #2c3038; --ok: #7fd18b; --bad: #f0a860; }
+  :root { --bg: #14161a; --ink: #f1efe9; --dim: #979ba5; --line: #2c3038; --ok: #7fd18b; --bad: #f0a860; --wrong: #ff6b63; }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   body { margin: 0; min-height: 100dvh; background: var(--bg); color: var(--ink); font: 18px/1.45 system-ui, sans-serif; }
@@ -26,7 +26,8 @@
   #staff { width: 100%; color: var(--ink); transition: color .15s; }
   #staff svg { display: block; width: 100%; height: auto; max-height: 55dvh; }
   .stage.ok #title, .stage.ok #staff { color: var(--ok); }
-  #detail { font-size: 1.5rem; color: var(--dim); margin-top: 12px; min-height: 1.45em; }
+  #detail { font-size: 1.5rem; color: var(--dim); margin-top: 12px; min-height: 3.6rem; }
+  #detail.wrong { color: var(--wrong); font-size: 2.5rem; font-weight: 600; }
   .status { display: flex; justify-content: space-between; gap: 16px; font-variant-numeric: tabular-nums; }
   .meter { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin: 10px 0 20px; }
   #level { height: 100%; width: 100%; background: var(--dim); transform: scaleX(0); transform-origin: left; }
@@ -91,11 +92,12 @@ import { createMicSource, MutedMicrophoneError } from './mic-source.js';
 import { chromaFromSpectrum, matchChord, matchNote } from './detector.js';
 import { createDrill } from './drill.js';
 import { LEVELS } from './levels.js';
-import { reportText, seconds } from './report.js';
+import { reportText, seconds, wrongKeyText } from './report.js';
 import { CLEF_NAMES, renderStaff } from './staff.js';
 
 const LEVEL_NAMES = { notes: 'Encontrar a tecla', hand: 'Colocar a mão', chords: 'Acordes' };
 const VIEW_NAMES = { letter: 'letra', ...CLEF_NAMES };
+const KEY_WRONG_FRAMES = 4;
 const LISTENERS = {
   notes: matchNote,
   hand: matchNote,
@@ -123,6 +125,7 @@ const showPrompt = (prompt) => {
   $('staff').hidden = !staff;
   $('staff').innerHTML = staff ? renderStaff(staff) : '';
   $('detail').textContent = prompt.detail;
+  $('detail').classList.remove('wrong');
 };
 
 const showOpening = () => {
@@ -131,6 +134,7 @@ const showOpening = () => {
   $('staff').hidden = true;
   $('staff').innerHTML = '';
   $('detail').textContent = 'A medir o ruído. Fica em silêncio.';
+  $('detail').classList.remove('wrong');
   $('heard').textContent = '–';
   $('last').textContent = '';
   $('level').style.transform = 'scaleX(0)';
@@ -140,6 +144,11 @@ const showOpening = () => {
 
 const showPlayed = (prompt, ms) => {
   $('last').textContent = ms === null ? prompt.answer : `${prompt.answer} · ${seconds(ms)}`;
+};
+
+const markWrong = (prompt, heard) => {
+  $('detail').textContent = wrongKeyText(prompt, heard);
+  $('detail').classList.add('wrong');
 };
 
 const flash = () => {
@@ -169,7 +178,11 @@ const start = async (chosenSession) => {
 
   session = chosenSession;
   const { level, view } = session;
-  drill = createDrill({ next: (previous) => LEVELS[level].next({ previous, random: Math.random, view }) });
+  const marksWrongKeys = level === 'notes';
+  drill = createDrill({
+    next: (previous) => LEVELS[level].next({ previous, random: Math.random, view }),
+    wrongFrames: marksWrongKeys ? KEY_WRONG_FRAMES : undefined,
+  });
   lastHeard = null;
   $('error').textContent = '';
   showOpening();
@@ -183,6 +196,7 @@ const start = async (chosenSession) => {
     $('level').classList.toggle('open', volume >= gate);
 
     const event = drill.hear(heard, now);
+    if (event?.type === 'misheard' && marksWrongKeys) markWrong(event.prompt, event.heard);
     if (event?.type !== 'hit') return;
     lastHeard = null;
     showPlayed(event.prompt, event.ms);
