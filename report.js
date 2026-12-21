@@ -27,3 +27,5 @@ export function reportText(level, events) {
 export function wrongKeyText({ staff }, heard) {
   return `Tocaste ${staff ? heard : heard.replace(/\d+$/, '')}`;
 }
+
+export const sessionText = () => '';

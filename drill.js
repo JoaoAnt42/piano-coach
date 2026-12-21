@@ -65,3 +65,7 @@ export function summarise(events) {
       .sort((a, b) => b.averageMs - a.averageMs),
   };
 }
+
+export const SESSION_MS = 0;
+export const timeLeft = () => undefined;
+export const clockText = () => undefined;

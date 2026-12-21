@@ -163,3 +163,64 @@ test('names notes by letter and never as Dó Ré Mi in any level', () => {
   }
   assert.ok(all.filter((p) => p.staff === null).every((p) => /^[A-G]m?$/.test(p.title)));
 });
+
+const allowedKeys = (view) => {
+  if (view === 'letter') return [...LETTERS];
+  const [low, high] = RANGES[view];
+  return Array.from({ length: high - low + 1 }, (_, i) => low + i).filter(isWhite).map(noteName);
+};
+
+const tally = (view, weights, count, seed) => {
+  const random = seeded(seed);
+  const counts = new Map();
+  for (let i = 0; i < count; i++) {
+    const { asked } = LEVELS.notes.next({ previous: null, random, view, weights });
+    counts.set(asked, (counts.get(asked) ?? 0) + 1);
+  }
+  return counts;
+};
+
+test('AC4 level 1 names the key asked: the letter, or the exact key on a staff', () => {
+  for (const p of chain('notes', 'letter', 30)) assert.equal(p.asked, p.title);
+  for (const view of ['treble', 'bass']) {
+    for (const p of chain('notes', view, 30)) assert.equal(p.asked, noteName(p.staff.midi));
+  }
+});
+
+test('AC4 level 1 asks a heavy key clearly more than a light one and still asks for every key', () => {
+  for (const view of ['letter', 'treble', 'bass']) {
+    const keys = allowedKeys(view);
+    const [heavy, light] = [keys[2], keys[3]];
+    const counts = tally(view, new Map([[heavy, 3], [light, 0.5]]), 6000, 21);
+    assert.ok(counts.get(heavy) > 3 * counts.get(light), `${view}: ${heavy} ${counts.get(heavy)} against ${light} ${counts.get(light)}`);
+    assert.deepEqual([...counts.keys()].sort(), [...keys].sort(), view);
+  }
+});
+
+test('AC4 level 1 keeps the odds equal without weights, with an empty map, and for keys not in the map', () => {
+  for (const weights of [undefined, new Map(), new Map([['Z9', 3]])]) {
+    const random = seeded(33);
+    const counts = new Map();
+    for (let i = 0; i < 7000; i++) {
+      const { title } = LEVELS.notes.next({ previous: null, random, view: 'letter', weights });
+      counts.set(title, (counts.get(title) ?? 0) + 1);
+    }
+    assert.deepEqual([...counts.keys()].sort(), [...LETTERS]);
+    for (const [letter, count] of counts) assert.ok(count > 800 && count < 1200, `${letter}: ${count}`);
+  }
+});
+
+test('AC4 level 1 never repeats the previous letter, whatever the weights', () => {
+  const random = seeded(9);
+  const weights = new Map([['A', 3], ['E4', 3]]);
+  for (const view of ['letter', 'treble']) {
+    let previous = null;
+    const letters = [];
+    for (let i = 0; i < 400; i++) {
+      previous = LEVELS.notes.next({ previous, random, view, weights });
+      letters.push(previous.answer);
+    }
+    assert.ok(noRepeats(letters), view);
+    assert.ok(new Set(letters).size > 1);
+  }
+});

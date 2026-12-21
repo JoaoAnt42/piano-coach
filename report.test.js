@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { reportText, wrongKeyText } from './report.js';
+import { sessionText } from './report.js';
 
 const hit = (prompt, ms) => ({ type: 'hit', prompt, ms });
 const missed = (prompt, heard) => ({ type: 'missed', prompt, heard });
@@ -45,4 +46,56 @@ test('names the wrong key by letter, and with its octave on a staff', () => {
   assert.equal(wrongKeyText({ staff: null }, 'F4'), 'Tocaste F');
   assert.equal(wrongKeyText({ staff: null }, 'F#4'), 'Tocaste F#');
   assert.equal(wrongKeyText({ staff: { clef: 'treble', midi: 76 } }, 'E4'), 'Tocaste E4');
+});
+
+const asked = (key) => ({ title: key, answer: key, group: key, asked: key, staff: null });
+const E = asked('E');
+const G = asked('G');
+const HEADER = 'Comparado com sessões anteriores:';
+
+test('AC5 compares each key with earlier sessions, slowest first', () => {
+  const events = [hit(E, 1000), hit(G, 3000), hit(E, 2000), hit(E, null), missed(asked('B'), null)];
+  const progress = [{ asked: 'E', averageMs: 2000, wrongShare: 0 }, { asked: 'B', averageMs: 900, wrongShare: 0 }];
+  assert.equal(
+    sessionText({ level: 'notes', events, progress, unsaved: 0 }),
+    [reportText('notes', events), '', HEADER, '  G: 3,0 s (primeira vez)', '  E: 1,5 s (antes 2,0 s)'].join('\n'),
+  );
+});
+
+test('AC5 shows every key as a first time for an empty history', () => {
+  const events = [hit(E, 1200), hit(G, 800)];
+  assert.equal(
+    sessionText({ level: 'notes', events, progress: [], unsaved: 0 }),
+    [reportText('notes', events), '', HEADER, '  E: 1,2 s (primeira vez)', '  G: 0,8 s (primeira vez)'].join('\n'),
+  );
+});
+
+test('AC10 says the history could not be read when there is none to compare with', () => {
+  const events = [hit(E, 1200)];
+  const text = sessionText({ level: 'notes', events, progress: null, unsaved: 0 });
+  assert.ok(text.startsWith(`${reportText('notes', events)}\n\n`));
+  assert.match(text, /^Não consegui ler o histórico\.$/m);
+  assert.doesNotMatch(text, /antes|primeira vez/);
+});
+
+test('AC6 says how many answers were not saved, in the singular and the plural', () => {
+  const events = [hit(E, 1200)];
+  const progress = [{ asked: 'E', averageMs: 2000, wrongShare: 0 }];
+  const saved = sessionText({ level: 'notes', events, progress, unsaved: 0 });
+  assert.doesNotMatch(saved, /gravada/);
+  assert.equal(sessionText({ level: 'notes', events, progress, unsaved: 1 }), `${saved}\n\n1 resposta não ficou gravada.`);
+  assert.equal(sessionText({ level: 'notes', events, progress, unsaved: 3 }), `${saved}\n\n3 respostas não ficaram gravadas.`);
+  const unread = sessionText({ level: 'notes', events, progress: null, unsaved: 2 });
+  assert.ok(unread.endsWith('\n\n2 respostas não ficaram gravadas.'));
+  assert.match(unread, /^Não consegui ler o histórico\.$/m);
+});
+
+test('AC5 leaves levels 2 and 3 with the plain report', () => {
+  const placing = { title: 'E', answer: 'E: dedo 3', group: 'Pôr o dedo 3, mão direita', asked: 'E', staff: null };
+  const am = { title: 'Am', answer: 'C → Am', group: 'C → Am', staff: null };
+  const progress = [{ asked: 'E', averageMs: 2000, wrongShare: 0 }];
+  const handEvents = [hit(placing, 1500)];
+  const chordEvents = [missed(am, 'C')];
+  assert.equal(sessionText({ level: 'hand', events: handEvents, progress, unsaved: 0 }), reportText('hand', handEvents));
+  assert.equal(sessionText({ level: 'chords', events: chordEvents, progress: null, unsaved: 0 }), reportText('chords', chordEvents));
 });
