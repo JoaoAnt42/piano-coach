@@ -49,12 +49,13 @@ export function createDrill({ next, wrongFrames = WRONG_FRAMES }) {
 
 const average = (times) => times.reduce((a, b) => a + b, 0) / times.length;
 
-export function summarise(events) {
+export function summarise(events, keyOf = (prompt) => prompt.group) {
   const hits = events.filter((e) => e.type === 'hit');
   const times = new Map();
   for (const { prompt, ms } of hits) {
-    if (typeof ms !== 'number' || !prompt.group) continue;
-    times.set(prompt.group, [...(times.get(prompt.group) ?? []), ms]);
+    const key = keyOf(prompt);
+    if (typeof ms !== 'number' || !key) continue;
+    times.set(key, [...(times.get(key) ?? []), ms]);
   }
   return {
     hits: hits.length,

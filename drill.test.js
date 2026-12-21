@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createDrill, summarise } from './drill.js';
-import { clockText, timeLeft } from './drill.js';
+import { clockText, createDrill, summarise, timeLeft } from './drill.js';
 import { LEVELS } from './levels.js';
 import { noteName, seeded } from './test-signal.js';
 

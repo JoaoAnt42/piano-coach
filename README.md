@@ -60,6 +60,7 @@ npm test
 - `history.js`: the SQLite database of level 1 answers
 - `server.js`: serves the page and the two history requests
 - `recorder.js`: sends each level 1 answer to the server and counts the ones that failed
+- `api.js`: the page's two requests to the server, with their time limits
 - `progress.js`: reads the history and turns it into odds for each key
 - `staff.js`: draws the staff, the clef and the note as SVG
 - `mic-source.js`: reads the microphone. A MIDI version would replace this file

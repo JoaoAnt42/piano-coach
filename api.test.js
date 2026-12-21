@@ -4,7 +4,13 @@ import { readProgress, sendAnswer } from './api.js';
 
 const reply = (status, body) => async () => new Response(body, { status });
 const hang = (url, { signal }) =>
-  new Promise((resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason)));
+  new Promise((resolve, reject) => {
+    const keepAlive = setInterval(() => {}, 1000);
+    signal.addEventListener('abort', () => {
+      clearInterval(keepAlive);
+      reject(signal.reason);
+    });
+  });
 
 test('AC10 reads the progress of a view', async () => {
   const progress = [{ asked: 'E', averageMs: 1200, wrongShare: 0 }];

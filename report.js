@@ -32,27 +32,14 @@ const FIRST_LEVEL = 'notes';
 const COMPARISON_HEADING = 'Comparado com sessões anteriores:';
 const UNREADABLE_HISTORY = 'Não consegui ler o histórico.';
 
-const average = (times) => times.reduce((a, b) => a + b, 0) / times.length;
-
-const sessionTimes = (events) => {
-  const times = new Map();
-  for (const { type, prompt, ms } of events) {
-    if (type !== 'hit' || typeof ms !== 'number') continue;
-    times.set(prompt.asked, [...(times.get(prompt.asked) ?? []), ms]);
-  }
-  return [...times]
-    .map(([asked, ms]) => ({ asked, averageMs: average(ms) }))
-    .sort((a, b) => b.averageMs - a.averageMs);
-};
-
-const comparisonLine = ({ asked, averageMs }, progress) => {
+const comparisonLine = ({ group: asked, averageMs }, progress) => {
   const before = progress.find((p) => p.asked === asked);
   return `  ${asked}: ${seconds(averageMs)} (${before ? `antes ${seconds(before.averageMs)}` : 'primeira vez'})`;
 };
 
 const comparisonText = (events, progress) => {
   if (!progress) return UNREADABLE_HISTORY;
-  const times = sessionTimes(events);
+  const times = summarise(events, (prompt) => prompt.asked).groups;
   if (!times.length) return null;
   return [COMPARISON_HEADING, ...times.map((t) => comparisonLine(t, progress))].join('\n');
 };

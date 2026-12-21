@@ -1,5 +1,5 @@
 const LEVEL = 'notes';
-const MAX_WRONG = 50;
+export const MAX_WRONG = 50;
 
 export function createRecorder({ view, send, now }) {
   const sends = [];

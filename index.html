@@ -92,11 +92,12 @@
   </section>
 </main>
 <script type="module">
+import { readProgress, sendAnswer } from './api.js';
 import { createMicSource, MutedMicrophoneError } from './mic-source.js';
 import { chromaFromSpectrum, matchChord, matchNote } from './detector.js';
 import { SESSION_MS, clockText, createDrill, timeLeft } from './drill.js';
 import { LEVELS } from './levels.js';
-import { keyWeights, parseProgress } from './progress.js';
+import { keyWeights } from './progress.js';
 import { createRecorder } from './recorder.js';
 import { seconds, sessionText, wrongKeyText } from './report.js';
 import { CLEF_NAMES, renderStaff } from './staff.js';
@@ -105,8 +106,7 @@ const LEVEL_NAMES = { notes: 'Encontrar a tecla', hand: 'Colocar a mão', chords
 const VIEW_NAMES = { letter: 'letra', ...CLEF_NAMES };
 const KEY_WRONG_FRAMES = 4;
 const TICK_MS = 200;
-const PROGRESS_TIMEOUT_MS = 2000;
-const SEND_TIMEOUT_MS = 3000;
+const RESULT_GUARD_MS = 800;
 const LISTENERS = {
   notes: matchNote,
   hand: matchNote,
@@ -128,25 +128,6 @@ let startedAt = null;
 let ticker = null;
 let recorder = null;
 let progress = null;
-
-const readProgress = async (view) => {
-  try {
-    const response = await fetch(`/api/progress?view=${view}`, { signal: AbortSignal.timeout(PROGRESS_TIMEOUT_MS) });
-    return response.ok ? parseProgress(await response.json()) : null;
-  } catch {
-    return null;
-  }
-};
-
-const sendAnswer = async (answer) => {
-  const response = await fetch('/api/answers', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(answer),
-    signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
-  });
-  if (response.status !== 204) throw new Error(`HTTP ${response.status}`);
-};
 
 const showClock = (ms) => ($('clock').textContent = clockText(ms));
 
@@ -220,10 +201,11 @@ const start = async (chosenSession) => {
   showOpening(marksWrongKeys ? 'A ler o histórico…' : 'A medir o ruído. Fica em silêncio.');
   show('play');
 
-  progress = marksWrongKeys ? await readProgress(view) : null;
+  const earlier = marksWrongKeys ? await readProgress(view) : null;
   if (mine !== attempt) return;
+  progress = earlier;
   const weights = keyWeights(progress);
-  recorder = marksWrongKeys ? createRecorder({ view, send: sendAnswer, now: Date.now }) : null;
+  recorder = marksWrongKeys ? createRecorder({ view, send: (answer) => sendAnswer(answer), now: Date.now }) : null;
   drill = createDrill({
     next: (previous) => LEVELS[level].next({ previous, random: Math.random, view, weights }),
     wrongFrames: marksWrongKeys ? KEY_WRONG_FRAMES : undefined,
@@ -268,7 +250,6 @@ const start = async (chosenSession) => {
   showPrompt(drill.target);
   $('skip').disabled = false;
   startedAt = performance.now();
-  showClock(SESSION_MS);
   ticker = setInterval(() => {
     const left = timeLeft(startedAt, performance.now());
     showClock(left);
@@ -293,10 +274,12 @@ const endSession = async (mine) => {
   $('report').textContent = 'A fechar a sessão…';
   setResultBusy(true);
   show('result');
+  const guard = new Promise((resolve) => setTimeout(resolve, RESULT_GUARD_MS));
   await release();
   const unsaved = finishing ? await finishing.unsaved() : 0;
   if (ended !== attempt) return;
   $('report').textContent = sessionText({ level, events, progress: earlier, unsaved });
+  await guard;
   setResultBusy(false);
 };
 

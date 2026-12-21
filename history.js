@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 
 const IN_MEMORY = ':memory:';
 const RECENT_HITS = 10;
+const LOCK_WAIT_MS = 1000;
 
 const CREATE_TABLE = `
   CREATE TABLE IF NOT EXISTS answers (
@@ -35,6 +36,7 @@ const PROGRESS = `
 export function openHistory(path) {
   if (path !== IN_MEMORY) mkdirSync(dirname(path), { recursive: true });
   const database = new DatabaseSync(path);
+  database.exec(`PRAGMA busy_timeout = ${LOCK_WAIT_MS}`);
   database.exec(CREATE_TABLE);
   const insert = database.prepare(INSERT);
   const select = database.prepare(PROGRESS);

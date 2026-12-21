@@ -1,12 +1,15 @@
 import http from 'node:http';
+import { realpathSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { openHistory } from './history.js';
+import { MAX_WRONG } from './recorder.js';
 
 export const PAGE_FILES = [
   'index.html',
+  'api.js',
   'detector.js',
   'drill.js',
   'levels.js',
@@ -21,7 +24,6 @@ export const PAGE_FILES = [
 const HOST = '127.0.0.1';
 const PORT = 8123;
 const MAX_BODY_BYTES = 10 * 1024;
-const MAX_WRONG = 50;
 const LEVELS = ['notes'];
 const VIEWS = ['letter', 'treble', 'bass'];
 const RESULTS = ['hit', 'missed'];
@@ -123,22 +125,22 @@ export function createServer({ history, root }) {
   });
 }
 
-export const databasePath = () =>
-  process.env.PIANO_COACH_DB ??
-  join(process.env.XDG_DATA_HOME ?? join(homedir(), '.local', 'share'), 'piano-coach', 'history.db');
+export const databasePath = (env) =>
+  env.PIANO_COACH_DB || join(env.XDG_DATA_HOME || join(homedir(), '.local', 'share'), 'piano-coach', 'history.db');
 
-export function openOrNull() {
+export function openOrNull(path) {
   try {
-    return openHistory(databasePath());
+    return openHistory(path);
   } catch (error) {
     console.error(`History unavailable, answers will not be saved: ${error.message}`);
     return null;
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const root = dirname(fileURLToPath(import.meta.url));
-  createServer({ history: openOrNull(), root }).listen(PORT, HOST, () => {
+const thisFile = fileURLToPath(import.meta.url);
+
+if (process.argv[1] && realpathSync(process.argv[1]) === thisFile) {
+  createServer({ history: openOrNull(databasePath(process.env)), root: dirname(thisFile) }).listen(PORT, HOST, () => {
     console.log(`Piano coach at http://localhost:${PORT}`);
   });
 }
