@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Treino de acordes</title>
+<style>
+  :root { --bg: #14161a; --ink: #f1efe9; --dim: #979ba5; --line: #2c3038; --ok: #7fd18b; --bad: #f0a860; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; min-height: 100dvh; background: var(--bg); color: var(--ink); font: 18px/1.45 system-ui, sans-serif; }
+  main { max-width: 640px; min-height: 100dvh; margin: 0 auto; padding: 24px 20px; display: flex; flex-direction: column; }
+  section { flex: 1; display: flex; flex-direction: column; }
+  h1 { font-size: 1.6rem; margin: 0 0 12px; }
+  p { margin: 0 0 12px; }
+  .dim { color: var(--dim); }
+  .stage { flex: 1; display: grid; place-content: center; text-align: center; }
+  #chord { font-size: clamp(8rem, 45vw, 16rem); font-weight: 700; line-height: 1; transition: color .15s; }
+  #chord.ok { color: var(--ok); }
+  #notes { font-size: 1.5rem; color: var(--dim); margin-top: 12px; }
+  .status { display: flex; justify-content: space-between; gap: 16px; font-variant-numeric: tabular-nums; }
+  .meter { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin: 10px 0 20px; }
+  #level { height: 100%; width: 100%; background: var(--dim); transform: scaleX(0); transform-origin: left; }
+  #level.open { background: var(--ok); }
+  .actions { display: flex; gap: 12px; margin-top: auto; }
+  button { flex: 1; min-height: 56px; padding: 8px 16px; border: 1px solid var(--line); border-radius: 10px; background: none; color: inherit; font: inherit; cursor: pointer; }
+  button.main { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 600; }
+  button:focus-visible { outline: 3px solid var(--ok); outline-offset: 2px; }
+  pre { font: 16px/1.6 ui-monospace, monospace; white-space: pre-wrap; margin: 0 0 24px; }
+  #error { color: var(--bad); }
+</style>
+</head>
+<body>
+<main>
+  <section id="intro">
+    <h1>Treino de acordes</h1>
+    <p>Aparece um acorde. Toca-o e segura até mudar.</p>
+    <p class="dim">Desliga os Styles e não uses o pedal. Quando carregares em Começar, fica um segundo em silêncio.</p>
+    <p id="error" role="alert"></p>
+    <div class="actions"><button class="main" id="start">Começar</button></div>
+  </section>
+
+  <section id="play" hidden>
+    <div class="status"><span>Ouço: <strong id="heard">–</strong></span><span id="last" class="dim"></span></div>
+    <div class="meter"><div id="level"></div></div>
+    <div class="stage"><div id="chord">…</div><div id="notes">Silêncio</div></div>
+    <div class="actions">
+      <button id="skip">Toquei e não apanhou</button>
+      <button id="finish">Terminar</button>
+    </div>
+  </section>
+
+  <section id="result" hidden>
+    <h1>Resultado</h1>
+    <pre id="report"></pre>
+    <div class="actions"><button id="copy">Copiar</button><button class="main" id="again">Outra vez</button></div>
+  </section>
+</main>
+<script type="module">
+import { createMicSource } from './mic-source.js';
+import { createDrill, summarise } from './drill.js';
+
+const NOTES = { C: 'Dó Mi Sol', G: 'Sol Si Ré', Am: 'Lá Dó Mi', F: 'Fá Lá Dó' };
+const $ = (id) => document.getElementById(id);
+const show = (id) => ['intro', 'play', 'result'].forEach((s) => ($(s).hidden = s !== id));
+const seconds = (ms) => `${(ms / 1000).toFixed(1).replace('.', ',')} s`;
+
+let source = null;
+let drill = null;
+let wakeLock = null;
+let lastHeard = null;
+
+const showTarget = () => {
+  $('chord').textContent = drill.target;
+  $('notes').textContent = NOTES[drill.target];
+};
+
+const onFrame = ({ now, level, gate, chord }) => {
+  const heard = chord?.name ?? null;
+  if (heard) lastHeard = heard;
+  $('heard').textContent = heard ?? '–';
+  $('level').style.transform = `scaleX(${Math.min(1, Math.sqrt(level) * 2)})`;
+  $('level').classList.toggle('open', level >= gate);
+
+  const event = drill.hear(heard, now);
+  if (event?.type !== 'hit') return;
+  lastHeard = null;
+  if (event.ms !== null) $('last').textContent = `${event.from} → ${event.to}: ${seconds(event.ms)}`;
+  $('chord').classList.add('ok');
+  setTimeout(() => $('chord').classList.remove('ok'), 250);
+  showTarget();
+};
+
+const report = () => {
+  const s = summarise(drill.events);
+  const lines = [`Apanhados: ${s.hits}`, `Não apanhados: ${s.missed}`];
+  s.missedChords.forEach((e) => lines.push(`  ${e.to}, ouvi ${e.heard ?? 'nada'}`));
+  lines.push(`Ouvidos como outro acorde: ${s.misheard.length}`);
+  s.misheard.forEach((e) => lines.push(`  pedi ${e.target}, ouvi ${e.heard}`));
+  if (s.changes.length) lines.push('', 'Trocas, da mais lenta para a mais rápida:');
+  s.changes.forEach((c) => lines.push(`  ${c.change}: ${seconds(c.averageMs)} (${c.count}x)`));
+  return lines.join('\n');
+};
+
+const start = async () => {
+  $('error').textContent = '';
+  drill = createDrill({ chords: Object.keys(NOTES) });
+  lastHeard = null;
+  $('last').textContent = '';
+  $('chord').textContent = '…';
+  $('notes').textContent = 'Silêncio';
+  $('skip').disabled = true;
+  try {
+    source = await createMicSource({
+      onFrame,
+      onReady: () => {
+        $('skip').disabled = false;
+        showTarget();
+      },
+    });
+  } catch (error) {
+    show('intro');
+    $('error').textContent = navigator.mediaDevices
+      ? `Não consegui abrir o microfone: ${error.message}`
+      : 'O browser só dá acesso ao microfone em https ou em localhost.';
+    return;
+  }
+  show('play');
+  wakeLock = await navigator.wakeLock?.request('screen').catch(() => null);
+};
+
+$('start').onclick = start;
+$('again').onclick = start;
+$('skip').onclick = () => {
+  drill.skip(lastHeard);
+  lastHeard = null;
+  showTarget();
+};
+$('finish').onclick = async () => {
+  await source.stop();
+  await wakeLock?.release();
+  $('report').textContent = report();
+  show('result');
+};
+$('copy').onclick = async () => {
+  await navigator.clipboard.writeText($('report').textContent);
+  $('copy').textContent = 'Copiado';
+  setTimeout(() => ($('copy').textContent = 'Copiar'), 1500);
+};
+</script>
+</body>
+</html>
