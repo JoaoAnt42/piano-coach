@@ -17,7 +17,7 @@ When the session ends, the summary lists the slowest answers first. For level 1 
 
 It's a prototype:
 
-- I've tried level 1 with letters and level 2 on a real piano, and they work. The staff view, the riffs, two keys at once and the chords are only tested on recorded piano samples so far.
+- I've tried level 1 with letters, level 2 and the riffs on a real piano, and they work. The staff view, two keys at once and the chords are only tested on recorded piano samples so far.
 - In level 3, notes shorter than about 0.4 s each can be missed. The B below C2 isn't heard, so Seven Nation Army needs to be played from E3 up if you want its last note heard.
 - The microphone can't tell which finger or hand you used. In level 2 the page shows the finger after you play the note, so you can check yourself.
 - In levels 1, 2 and 3, two keys at once can pass as one of them.
