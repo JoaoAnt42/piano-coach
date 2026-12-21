@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createDrill, summarise } from './drill.js';
+import { clockText, createDrill, summarise, timeLeft } from './drill.js';
 import { LEVELS } from './levels.js';
 import { noteName, seeded } from './test-signal.js';
 
@@ -122,4 +122,32 @@ test('reports a wrong key after the given frames and stays on the prompt until t
   assert.equal(hold(drill, 'F', 200, 60).length, 0);
   assert.equal(drill.target, C);
   assert.equal(hold(drill, 'C', 4000, 3)[0].type, 'hit');
+});
+
+test('AC7 counts down the time left and never goes below zero', () => {
+  assert.equal(timeLeft(5000, 5000), 120000);
+  assert.equal(timeLeft(5000, 65000), 60000);
+  assert.equal(timeLeft(5000, 124999), 1);
+  assert.equal(timeLeft(5000, 125000), 0);
+  assert.equal(timeLeft(5000, 200000), 0);
+});
+
+test('AC7 shows the time left as minutes and seconds, rounded up to the second', () => {
+  assert.equal(clockText(120000), '2:00');
+  assert.equal(clockText(119999), '2:00');
+  assert.equal(clockText(119000), '1:59');
+  assert.equal(clockText(118001), '1:59');
+  assert.equal(clockText(60000), '1:00');
+  assert.equal(clockText(59001), '1:00');
+  assert.equal(clockText(59000), '0:59');
+  assert.equal(clockText(9000), '0:09');
+  assert.equal(clockText(1), '0:01');
+  assert.equal(clockText(0), '0:00');
+  assert.equal(clockText(-500), '0:00');
+});
+
+test('AC7 reads 1:59 one second into a session and 0:00 once it has run out', () => {
+  assert.equal(clockText(timeLeft(1000, 2000)), '1:59');
+  assert.equal(clockText(timeLeft(1000, 121000)), '0:00');
+  assert.equal(clockText(timeLeft(1000, 500000)), '0:00');
 });

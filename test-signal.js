@@ -51,6 +51,11 @@ export const seeded = (seed) => () => {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 
+export const rumble = (random, length) => {
+  let value = 0;
+  return Float32Array.from({ length }, () => (value = value * 0.995 + (random() - 0.5) * 0.002));
+};
+
 export const noise = (random) => Float32Array.from({ length: FFT_SIZE }, () => (random() - 0.5) * 0.2);
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];

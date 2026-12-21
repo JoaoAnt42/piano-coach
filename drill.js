@@ -49,12 +49,13 @@ export function createDrill({ next, wrongFrames = WRONG_FRAMES }) {
 
 const average = (times) => times.reduce((a, b) => a + b, 0) / times.length;
 
-export function summarise(events) {
+export function summarise(events, keyOf = (prompt) => prompt.group) {
   const hits = events.filter((e) => e.type === 'hit');
   const times = new Map();
   for (const { prompt, ms } of hits) {
-    if (typeof ms !== 'number' || !prompt.group) continue;
-    times.set(prompt.group, [...(times.get(prompt.group) ?? []), ms]);
+    const key = keyOf(prompt);
+    if (typeof ms !== 'number' || !key) continue;
+    times.set(key, [...(times.get(key) ?? []), ms]);
   }
   return {
     hits: hits.length,
@@ -64,4 +65,17 @@ export function summarise(events) {
       .map(([group, ms]) => ({ group, count: ms.length, averageMs: average(ms) }))
       .sort((a, b) => b.averageMs - a.averageMs),
   };
+}
+
+export const SESSION_MS = 120000;
+
+const MS_PER_SECOND = 1000;
+const SECONDS_PER_MINUTE = 60;
+
+export const timeLeft = (startedAt, now) => Math.max(0, SESSION_MS - (now - startedAt));
+
+export function clockText(ms) {
+  const seconds = Math.max(0, Math.ceil(ms / MS_PER_SECOND));
+  const rest = String(seconds % SECONDS_PER_MINUTE).padStart(2, '0');
+  return `${Math.floor(seconds / SECONDS_PER_MINUTE)}:${rest}`;
 }

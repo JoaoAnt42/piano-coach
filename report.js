@@ -27,3 +27,29 @@ export function reportText(level, events) {
 export function wrongKeyText({ staff }, heard) {
   return `Tocaste ${staff ? heard : heard.replace(/\d+$/, '')}`;
 }
+
+const FIRST_LEVEL = 'notes';
+const COMPARISON_HEADING = 'Comparado com sessões anteriores:';
+const UNREADABLE_HISTORY = 'Não consegui ler o histórico.';
+
+const comparisonLine = ({ group: asked, averageMs }, progress) => {
+  const before = progress.find((p) => p.asked === asked);
+  return `  ${asked}: ${seconds(averageMs)} (${before ? `antes ${seconds(before.averageMs)}` : 'primeira vez'})`;
+};
+
+const comparisonText = (events, progress) => {
+  if (!progress) return UNREADABLE_HISTORY;
+  const times = summarise(events, (prompt) => prompt.asked).groups;
+  if (!times.length) return null;
+  return [COMPARISON_HEADING, ...times.map((t) => comparisonLine(t, progress))].join('\n');
+};
+
+const unsavedText = (unsaved) =>
+  unsaved === 1 ? '1 resposta não ficou gravada.' : `${unsaved} respostas não ficaram gravadas.`;
+
+export function sessionText({ level, events, progress, unsaved }) {
+  const report = reportText(level, events);
+  if (level !== FIRST_LEVEL) return report;
+  const sections = [report, comparisonText(events, progress), unsaved > 0 ? unsavedText(unsaved) : null];
+  return sections.filter((section) => section !== null).join('\n\n');
+}
