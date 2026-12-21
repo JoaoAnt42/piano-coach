@@ -328,12 +328,10 @@ const endSession = async (mine) => {
 
 const setResultBusy = (busy) => ['copy', 'menu', 'again'].forEach((id) => ($(id).disabled = busy));
 
-const startChosen = () =>
-  start({
-    level: chosen('level'),
-    view: chosen('level') === 'notes' ? chosen('view') : 'letter',
-    song: chosen('level') === 'riffs' ? chosen('song') : null,
-  });
+const startChosen = () => {
+  const level = chosen('level');
+  start({ level, view: level === 'notes' ? chosen('view') : 'letter', song: level === 'riffs' ? chosen('song') : null });
+};
 
 document.querySelectorAll('input[name="level"]').forEach((input) => (input.onchange = syncChoices));
 $('start').onclick = startChosen;

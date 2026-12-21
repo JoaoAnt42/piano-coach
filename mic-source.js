@@ -35,6 +35,7 @@ export async function createMicSource({ listen, onFrame }) {
 
   const spectrum = new Float32Array(analyser.frequencyBinCount);
   const wave = new Float32Array(FFT_SIZE);
+  const recent = wave.subarray(FFT_SIZE - RECENT_SAMPLES);
   const detectAttack = createAttackDetector();
   const openedAt = performance.now();
   let startedAt = openedAt;
@@ -71,7 +72,6 @@ export async function createMicSource({ listen, onFrame }) {
       }
 
       analyser.getFloatTimeDomainData(wave);
-      const recent = wave.subarray(FFT_SIZE - RECENT_SAMPLES);
       const level = Math.sqrt(recent.reduce((sum, x) => sum + x * x, 0) / recent.length);
       const attack = detectAttack(recent);
       const heard = listen(spectrum, context.sampleRate, FFT_SIZE, floor)?.name ?? null;

@@ -1,6 +1,7 @@
 const ACCEPT_FRAMES = 3;
 const WRONG_FRAMES = 8;
 const FADED_FRAMES = 8;
+const WRONG_FRAMES_TO_DISARM = 5;
 
 export function createDrill({ next, acceptFrames = ACCEPT_FRAMES, wrongFrames = WRONG_FRAMES }) {
   const events = [];
@@ -10,6 +11,7 @@ export function createDrill({ next, acceptFrames = ACCEPT_FRAMES, wrongFrames = 
   let accepted = 0;
   let armed = false;
   let lastNamedWasAsked = false;
+  let wrongSinceAttack = 0;
   let framesWithoutPrevious = 0;
   let wrong = { name: null, frames: 0 };
 
@@ -29,9 +31,12 @@ export function createDrill({ next, acceptFrames = ACCEPT_FRAMES, wrongFrames = 
     if (attack) {
       armed = true;
       accepted = 0;
+      wrongSinceAttack = 0;
     }
-    if (name !== null && !asked && lastNamedWasAsked) armed = false;
-    if (name !== null) lastNamedWasAsked = asked;
+    if (name === null) return;
+    if (!asked) wrongSinceAttack += 1;
+    if (!asked && (lastNamedWasAsked || wrongSinceAttack >= WRONG_FRAMES_TO_DISARM)) armed = false;
+    lastNamedWasAsked = asked;
   };
 
   const belongs = (key) => (target.includes ?? target.accepts)(key);
