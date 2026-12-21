@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDrill, summarise } from './drill.js';
+import { LEVELS } from './levels.js';
+import { noteName, seeded } from './test-signal.js';
 
 const hold = (drill, name, from, frames) => {
   const events = [];
@@ -92,4 +94,23 @@ test('leaves hits without a time or a group out of the groups', () => {
   assert.equal(summary.hits, 3);
   assert.deepEqual(summary.groups, [{ group: 'C → G', count: 1, averageMs: 800 }]);
   assert.deepEqual([summary.missed, summary.misheard], [[missed], [misheard]]);
+});
+
+test('records the right letter in the wrong octave on a staff as wrong', () => {
+  const random = seeded(3);
+  const drill = createDrill({ next: (previous) => LEVELS.notes.next({ previous, random, view: 'treble' }) });
+  const prompt = drill.target;
+  const octaveBelow = noteName(prompt.staff.midi - 12);
+  assert.deepEqual(hold(drill, octaveBelow, 0, 8), [{ type: 'misheard', prompt, heard: octaveBelow }]);
+});
+
+test('a skip counts as one of the four notes of a hand position', () => {
+  const random = seeded(5);
+  const drill = createDrill({ next: (previous) => LEVELS.hand.next({ previous, random, view: 'letter' }) });
+  const details = [];
+  for (let i = 0; i < 5; i++) {
+    details.push(drill.target.detail === 'sem mexer a mão' ? 'stay' : 'place');
+    drill.skip(null);
+  }
+  assert.deepEqual(details, ['place', 'stay', 'stay', 'stay', 'place']);
 });

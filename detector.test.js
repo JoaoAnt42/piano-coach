@@ -50,3 +50,9 @@ test('hears no note in silence', () =>
 test('hears no note in noise', () => {
   for (const seed of [1, 2, 3]) assert.equal(heardNote(noise(seeded(seed))), null, `seed ${seed}`);
 });
+
+test('hears the right octave of a dull note with only two harmonics', () => {
+  for (const midi of range(E2, A5).filter((m) => !isBlack(m) && m >= 55)) {
+    assert.equal(heardNote(tones([midi], 48000, 2))?.name, noteName(midi));
+  }
+});
