@@ -1,14 +1,14 @@
 const ACCEPT_FRAMES = 3;
 const WRONG_FRAMES = 8;
+const FADED_FRAMES = 8;
 
-const includes = (prompt, key) => Boolean(prompt) && (prompt.includes ?? prompt.accepts)(key);
-
-export function createDrill({ next, wrongFrames = WRONG_FRAMES }) {
+export function createDrill({ next, acceptFrames = ACCEPT_FRAMES, wrongFrames = WRONG_FRAMES }) {
   const events = [];
   let previous = null;
   let target = next(null);
   let changeStartedAt = null;
   let accepted = 0;
+  let framesWithoutPrevious = 0;
   let wrong = { name: null, frames: 0 };
 
   const advance = (event, now) => {
@@ -17,12 +17,14 @@ export function createDrill({ next, wrongFrames = WRONG_FRAMES }) {
     target = next(target);
     changeStartedAt = now;
     accepted = 0;
+    framesWithoutPrevious = 0;
     wrong = { name: null, frames: 0 };
     return event;
   };
 
-  const wrongKeyIn = (name) =>
-    name?.split('+').find((key) => !includes(target, key) && !includes(previous, key)) ?? null;
+  const belongs = (key) => (target.includes ?? target.accepts)(key);
+  const lingers = (key) =>
+    framesWithoutPrevious < FADED_FRAMES && Boolean((previous?.lingers ?? previous?.accepts)?.(key));
 
   return {
     get target() {
@@ -31,11 +33,13 @@ export function createDrill({ next, wrongFrames = WRONG_FRAMES }) {
     events,
     hear(name, now) {
       accepted = target.accepts(name) ? accepted + 1 : 0;
-      if (accepted >= ACCEPT_FRAMES) {
+      if (accepted >= acceptFrames) {
         const ms = changeStartedAt === null ? null : now - changeStartedAt;
         return advance({ type: 'hit', prompt: target, ms }, now);
       }
-      const key = wrongKeyIn(name);
+      const keys = name?.split('+') ?? [];
+      if (framesWithoutPrevious < FADED_FRAMES) framesWithoutPrevious = keys.some(lingers) ? 0 : framesWithoutPrevious + 1;
+      const key = keys.find((each) => !belongs(each) && !lingers(each)) ?? null;
       wrong = { name: key, frames: key === null ? 0 : key === wrong.name ? wrong.frames + 1 : 1 };
       if (wrong.frames === wrongFrames) {
         const event = { type: 'misheard', prompt: target, heard: key };

@@ -118,6 +118,7 @@ const nextPair = ({ previous, random }) => {
       return keys.length === 2 && playsLeft(keys[0]) && playsRight(keys[1]);
     },
     includes: (key) => playsLeft(key) || playsRight(key),
+    lingers: (key) => anyOctave(hands.left)(key) || anyOctave(hands.right)(key),
     title: name,
     detail: '',
     answer: name,
