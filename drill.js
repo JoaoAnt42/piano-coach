@@ -1,6 +1,8 @@
 const ACCEPT_FRAMES = 3;
 const WRONG_FRAMES = 8;
 
+const includes = (prompt, key) => Boolean(prompt) && (prompt.includes ?? prompt.accepts)(key);
+
 export function createDrill({ next, wrongFrames = WRONG_FRAMES }) {
   const events = [];
   let previous = null;
@@ -19,7 +21,8 @@ export function createDrill({ next, wrongFrames = WRONG_FRAMES }) {
     return event;
   };
 
-  const isWrong = (name) => Boolean(name) && !target.accepts(name) && !previous?.accepts(name);
+  const wrongKeyIn = (name) =>
+    name?.split('+').find((key) => !includes(target, key) && !includes(previous, key)) ?? null;
 
   return {
     get target() {
@@ -32,10 +35,10 @@ export function createDrill({ next, wrongFrames = WRONG_FRAMES }) {
         const ms = changeStartedAt === null ? null : now - changeStartedAt;
         return advance({ type: 'hit', prompt: target, ms }, now);
       }
-      const repeated = name === wrong.name ? wrong.frames + 1 : 1;
-      wrong = isWrong(name) ? { name, frames: repeated } : { name: null, frames: 0 };
+      const key = wrongKeyIn(name);
+      wrong = { name: key, frames: key === null ? 0 : key === wrong.name ? wrong.frames + 1 : 1 };
       if (wrong.frames === wrongFrames) {
-        const event = { type: 'misheard', prompt: target, heard: name };
+        const event = { type: 'misheard', prompt: target, heard: key };
         events.push(event);
         return event;
       }
