@@ -135,3 +135,34 @@ test('AC3 names the wrong key with its side when a pair is asked', () => {
   assert.equal(wrongKeyText(eg, 'E3'), 'Tocaste E na esquerda');
   assert.equal(wrongKeyText(eg, 'F#2'), 'Tocaste F# na esquerda');
 });
+
+const riffNote = (letter, before) => ({
+  title: letter,
+  answer: letter,
+  detail: '',
+  group: before ? `${before} → ${letter}` : null,
+  staff: null,
+  riff: { notes: ['E', 'G', 'D'], index: 0 },
+});
+
+test('AC7 names a riff note by its letter and lists the slowest change first, with no history', () => {
+  const first = riffNote('E', null);
+  const eg = riffNote('G', 'E');
+  const gd = riffNote('D', 'G');
+  const events = [hit(first, null), hit(eg, 1000), hit(gd, 3000), hit(eg, 2000), missed(gd, 'A4'), misheard(eg, 'F4')];
+  const expected = [
+    'Apanhados: 4',
+    'Não apanhados: 1',
+    '  D, ouvi A4',
+    'Ouvi outra coisa: 1',
+    '  pedi G, ouvi F4',
+    '',
+    'Tempo médio, do mais lento para o mais rápido:',
+    '  G → D: 3,0 s (1x)',
+    '  E → G: 1,5 s (2x)',
+  ].join('\n');
+  assert.equal(reportText('riffs', events), expected);
+  const progress = [{ asked: 'G', averageMs: 2000, wrongShare: 0 }];
+  assert.equal(sessionText({ level: 'riffs', events, progress, unsaved: 0 }), expected);
+  assert.equal(sessionText({ level: 'riffs', events, progress: null, unsaved: 2 }), expected);
+});

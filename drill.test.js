@@ -231,6 +231,69 @@ test('AC3 counts frames of the wrong key even when the other key changes, and st
   assert.deepEqual(other.hear(x, 400), { type: 'misheard', prompt: other.target, heard: x });
 });
 
+const feed = (drill, frames) => frames.map(([name, attack = false], i) => drill.hear(name, i * 50, attack));
+const typesOf = (results) => results.map((event) => event?.type ?? null);
+const held = (name, count) => Array.from({ length: count }, () => [name]);
+const pressed = (name) => [[name, true], [name], [name]];
+const repeatedE = () => ({ title: 'E', group: 'E', again: true, accepts: (heard) => heard?.[0] === 'E' && heard[1] !== '#' });
+const repeatingDrill = () => createDrill({ next: repeatedE });
+const riffDrill = (song) => createDrill({ next: (previous) => LEVELS.riffs.next({ previous, song }) });
+
+test('AC3 holding the key never passes the repeated second note of a riff', () => {
+  const drill = riffDrill('seven');
+  const results = feed(drill, held('E4', 40));
+  assert.deepEqual(typesOf(results).filter(Boolean), ['hit']);
+  assert.equal(drill.target.riff.index, 1);
+  assert.equal(drill.target.answer, 'E');
+});
+
+test('AC3 a repeated note passed by a press does not let the next repeat pass while the key is held', () => {
+  const drill = repeatingDrill();
+  const results = feed(drill, [...pressed('E4'), ...held('E4', 30)]);
+  assert.deepEqual(typesOf(results).filter(Boolean), ['hit']);
+});
+
+test('AC4 pressing the key again passes the repeated second note of a riff', () => {
+  const drill = riffDrill('seven');
+  const results = feed(drill, [...held('E4', 13), ...pressed('E4')]);
+  assert.deepEqual(typesOf(results).flatMap((type, i) => (type ? [i] : [])), [2, 15]);
+  assert.equal(drill.target.answer, 'G');
+});
+
+test('AC4 the frame with the press can count, and a press just before the note is heard also arms it', () => {
+  const counting = feed(repeatingDrill(), pressed('E4'));
+  assert.deepEqual(typesOf(counting), [null, null, 'hit']);
+  const early = feed(repeatingDrill(), [[null, true], ...held('E4', 3)]);
+  assert.deepEqual(typesOf(early), [null, null, null, 'hit']);
+});
+
+test('AC9 a wrong key pressed while the right one is held does not pass the repeat, and a new press does', () => {
+  const sequences = [
+    [...held('E4', 2), ['F4', true], ...held('E4', 10)],
+    [['E4', true], ['E4'], ['F4', true], ...held('E4', 10)],
+  ];
+  for (const [index, sequence] of sequences.entries()) {
+    const drill = repeatingDrill();
+    const target = drill.target;
+    assert.deepEqual(typesOf(feed(drill, sequence)).filter(Boolean), [], `sequence ${index}`);
+    assert.deepEqual(typesOf(feed(drill, pressed('E4'))), [null, null, 'hit'], `sequence ${index}`);
+    assert.notEqual(drill.target, target);
+  }
+});
+
+test('AC9 silence between frames does not disarm a pressed repeat', () => {
+  const results = feed(repeatingDrill(), [['E4', true], [null], ...held('E4', 3)]);
+  assert.deepEqual(typesOf(results), [null, null, null, null, 'hit']);
+});
+
+test('AC9 a skip disarms the repeat, so the key still held does not pass the next one', () => {
+  const drill = repeatingDrill();
+  feed(drill, [['E4', true]]);
+  assert.equal(drill.skip('E4').type, 'missed');
+  assert.deepEqual(typesOf(feed(drill, held('E4', 10))).filter(Boolean), []);
+  assert.deepEqual(typesOf(feed(drill, pressed('E4'))), [null, null, 'hit']);
+});
+
 test('AC3 starts counting again when one wrong key gives way to another', () => {
   const drill = pairDrill();
   const prompt = drill.target;
@@ -267,4 +330,21 @@ test('AC9 can ask for more frames before accepting', () => {
   const drill = createDrill({ next: () => C, acceptFrames: 4 });
   assert.deepEqual(hold(drill, 'C', 0, 3), []);
   assert.equal(hold(drill, 'C', 150, 1)[0]?.type, 'hit');
+});
+
+test('AC9 two wrong keys in a row while the right one is held do not pass the repeat', () => {
+  const twoWrong = [...held('E4', 2), ['F4', true], ...held('F4', 5), ['F4', true], ...held('G4', 8), ...held('E4', 10)];
+  const drill = repeatingDrill();
+  assert.deepEqual(typesOf(feed(drill, twoWrong)).filter((type) => type === 'hit'), []);
+  assert.deepEqual(typesOf(feed(drill, pressed('E4'))), [null, null, 'hit']);
+});
+
+test('AC4 the right key pressed after a wrong one passes, though the wrong one is still heard for a few frames', () => {
+  const results = feed(repeatingDrill(), [...held('F4', 3), ['F4', true], ...held('F4', 3), ...held('E4', 3)]);
+  assert.equal(results.at(-1)?.type, 'hit');
+});
+
+test('AC4 a second press starts the count again', () => {
+  const results = feed(repeatingDrill(), [['E4', true], ['E4'], ['E4', true], ...held('E4', 2)]);
+  assert.deepEqual(typesOf(results), [null, null, null, null, 'hit']);
 });

@@ -1,6 +1,8 @@
+import { createAttackDetector } from './attack.js';
 import { noiseFloor } from './noise-floor.js';
 
 const FFT_SIZE = 16384;
+const RECENT_SAMPLES = 2048;
 const FRAME_MS = 50;
 const NOISE_SAMPLE_MS = 1000;
 const SILENT_START_MS = 1500;
@@ -32,7 +34,9 @@ export async function createMicSource({ listen, onFrame }) {
   }
 
   const spectrum = new Float32Array(analyser.frequencyBinCount);
-  const wave = new Float32Array(2048);
+  const wave = new Float32Array(FFT_SIZE);
+  const recent = wave.subarray(FFT_SIZE - RECENT_SAMPLES);
+  const detectAttack = createAttackDetector();
   const openedAt = performance.now();
   let startedAt = openedAt;
   const windowMs = (FFT_SIZE / context.sampleRate) * 1000;
@@ -68,9 +72,10 @@ export async function createMicSource({ listen, onFrame }) {
       }
 
       analyser.getFloatTimeDomainData(wave);
-      const level = Math.sqrt(wave.reduce((sum, x) => sum + x * x, 0) / wave.length);
+      const level = Math.sqrt(recent.reduce((sum, x) => sum + x * x, 0) / recent.length);
+      const attack = detectAttack(recent);
       const heard = listen(spectrum, context.sampleRate, FFT_SIZE, floor)?.name ?? null;
-      onFrame({ now, level, heard });
+      onFrame({ now, level, heard, attack });
     }, FRAME_MS);
   });
 }
