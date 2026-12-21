@@ -28,4 +28,41 @@ export function wrongKeyText({ staff }, heard) {
   return `Tocaste ${staff ? heard : heard.replace(/\d+$/, '')}`;
 }
 
-export const sessionText = () => '';
+const FIRST_LEVEL = 'notes';
+const COMPARISON_HEADING = 'Comparado com sessões anteriores:';
+const UNREADABLE_HISTORY = 'Não consegui ler o histórico.';
+
+const average = (times) => times.reduce((a, b) => a + b, 0) / times.length;
+
+const sessionTimes = (events) => {
+  const times = new Map();
+  for (const { type, prompt, ms } of events) {
+    if (type !== 'hit' || typeof ms !== 'number') continue;
+    times.set(prompt.asked, [...(times.get(prompt.asked) ?? []), ms]);
+  }
+  return [...times]
+    .map(([asked, ms]) => ({ asked, averageMs: average(ms) }))
+    .sort((a, b) => b.averageMs - a.averageMs);
+};
+
+const comparisonLine = ({ asked, averageMs }, progress) => {
+  const before = progress.find((p) => p.asked === asked);
+  return `  ${asked}: ${seconds(averageMs)} (${before ? `antes ${seconds(before.averageMs)}` : 'primeira vez'})`;
+};
+
+const comparisonText = (events, progress) => {
+  if (!progress) return UNREADABLE_HISTORY;
+  const times = sessionTimes(events);
+  if (!times.length) return null;
+  return [COMPARISON_HEADING, ...times.map((t) => comparisonLine(t, progress))].join('\n');
+};
+
+const unsavedText = (unsaved) =>
+  unsaved === 1 ? '1 resposta não ficou gravada.' : `${unsaved} respostas não ficaram gravadas.`;
+
+export function sessionText({ level, events, progress, unsaved }) {
+  const report = reportText(level, events);
+  if (level !== FIRST_LEVEL) return report;
+  const sections = [report, comparisonText(events, progress), unsaved > 0 ? unsavedText(unsaved) : null];
+  return sections.filter((section) => section !== null).join('\n\n');
+}

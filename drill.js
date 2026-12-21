@@ -66,6 +66,15 @@ export function summarise(events) {
   };
 }
 
-export const SESSION_MS = 0;
-export const timeLeft = () => undefined;
-export const clockText = () => undefined;
+export const SESSION_MS = 120000;
+
+const MS_PER_SECOND = 1000;
+const SECONDS_PER_MINUTE = 60;
+
+export const timeLeft = (startedAt, now) => Math.max(0, SESSION_MS - (now - startedAt));
+
+export function clockText(ms) {
+  const seconds = Math.max(0, Math.ceil(ms / MS_PER_SECOND));
+  const rest = String(seconds % SECONDS_PER_MINUTE).padStart(2, '0');
+  return `${Math.floor(seconds / SECONDS_PER_MINUTE)}:${rest}`;
+}

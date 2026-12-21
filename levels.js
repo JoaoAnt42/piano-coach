@@ -15,6 +15,12 @@ const CHORDS = [
 ];
 
 const choose = (options, random) => options[Math.floor(random() * options.length)];
+
+const chooseWeighted = (options, weightOf, random) => {
+  const total = options.reduce((sum, option) => sum + weightOf(option), 0);
+  let remaining = random() * total;
+  return options.find((option) => (remaining -= weightOf(option)) < 0) ?? options.at(-1);
+};
 const letterOf = (midi) => noteName(midi)[0];
 const isWhite = (midi) => WHITE_PITCHES.includes(midi % 12);
 const anyOctave = (letter) => (heard) => heard?.[0] === letter && heard[1] !== '#';
@@ -22,26 +28,30 @@ const anyOctave = (letter) => (heard) => heard?.[0] === letter && heard[1] !== '
 const whiteKeys = ([low, high]) =>
   Array.from({ length: high - low + 1 }, (_, i) => low + i).filter(isWhite);
 
-const nextNote = ({ previous, random, view }) => {
+const nextNote = ({ previous, random, view, weights }) => {
   const before = previous?.answer;
+  const weightOf = (key) => weights?.get(key) ?? 1;
   if (view in STAFF_RANGES) {
-    const midi = choose(whiteKeys(STAFF_RANGES[view]).filter((m) => letterOf(m) !== before), random);
+    const midis = whiteKeys(STAFF_RANGES[view]).filter((m) => letterOf(m) !== before);
+    const midi = chooseWeighted(midis, (m) => weightOf(noteName(m)), random);
     const letter = letterOf(midi);
     return {
       accepts: (heard) => heard === noteName(midi),
       title: '',
       detail: '',
       answer: letter,
+      asked: noteName(midi),
       group: `${letter}, ${CLEF_NAMES[view]}`,
       staff: { clef: view, midi },
     };
   }
-  const letter = choose(LETTERS.filter((l) => l !== before), random);
+  const letter = chooseWeighted(LETTERS.filter((l) => l !== before), weightOf, random);
   return {
     accepts: anyOctave(letter),
     title: letter,
     detail: '',
     answer: letter,
+    asked: letter,
     group: letter,
     staff: null,
   };
