@@ -110,8 +110,8 @@ import { CLEF_NAMES, renderStaff } from './staff.js';
 
 const LEVEL_NAMES = { notes: 'Encontrar a tecla', hand: 'Colocar a mão', pairs: 'Uma tecla em cada mão', chords: 'Acordes' };
 const VIEW_NAMES = { letter: 'letra', ...CLEF_NAMES };
-const KEY_WRONG_FRAMES = 4;
 const MARKS_WRONG_KEYS = ['notes', 'pairs'];
+const WRONG_FRAMES = { notes: 4 };
 const TICK_MS = 200;
 const RESULT_GUARD_MS = 800;
 const LISTENERS = {
@@ -221,7 +221,7 @@ const start = async (chosenSession) => {
   recorder = savesHistory ? createRecorder({ view, send: (answer) => sendAnswer(answer), now: Date.now }) : null;
   drill = createDrill({
     next: (previous) => LEVELS[level].next({ previous, random: Math.random, view, weights }),
-    wrongFrames: marksWrongKeys ? KEY_WRONG_FRAMES : undefined,
+    wrongFrames: WRONG_FRAMES[level],
   });
   showOpening('A medir o ruído. Fica em silêncio.');
 

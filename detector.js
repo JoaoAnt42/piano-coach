@@ -44,8 +44,6 @@ const MIN_NOTE_SCORE = 0.5;
 const FUNDAMENTAL_OPTIONAL_BELOW = 55;
 const SCORE_TIE = 1e-9;
 const SECOND_KEY_COST = 0.09;
-const HIDDEN_KEY_COST = 0.2;
-const CLEAR_OVERTONE = 0.75;
 
 const midiOf = (hz) => 69 + 12 * Math.log2(hz / 440);
 
@@ -153,10 +151,9 @@ export function matchPair(db, sampleRate, fftSize, floor) {
   }
   for (const low of keys) {
     for (const high of keys) {
-      if (high.midi <= low.midi) continue;
-      const hidden = isOvertoneOf(low.midi, high.midi) && !(loudestNear(peaks, high.midi)?.amplitude >= CLEAR_OVERTONE);
+      if (high.midi <= low.midi || isOvertoneOf(low.midi, high.midi)) continue;
       const explained = loudness(new Set([...low.matched, ...high.matched])) / total;
-      const score = explained - low.penalty - high.penalty - SECOND_KEY_COST - (hidden ? HIDDEN_KEY_COST : 0);
+      const score = explained - low.penalty - high.penalty - SECOND_KEY_COST;
       if (score > best.score - SCORE_TIE) best = { name: `${noteName(low.midi)}+${noteName(high.midi)}`, score };
     }
   }
