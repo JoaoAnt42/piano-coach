@@ -158,7 +158,7 @@ test('AC5 answers the progress of a view as a list, and 400 for an unknown view'
   const history = openHistory(':memory:');
   t.after(() => history.close());
   const port = await start(t, { history, root: ROOT });
-  assert.equal((await post(port, with_({ asked: 'E', ms: 1000 }))).status, 204);
+  assert.equal((await post(port, with_({ asked: 'E', ms: 1000, wrong: [] }))).status, 204);
   assert.equal((await post(port, with_({ asked: 'E', ms: 2000, wrong: ['F4'] }))).status, 204);
   const letter = await request(port, { path: '/api/progress?view=letter' });
   assert.equal(letter.status, 200);
