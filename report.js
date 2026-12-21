@@ -3,11 +3,14 @@ import { summarise } from './drill.js';
 import { RIGHT_HAND_OCTAVE } from './levels.js';
 import { CLEF_NAMES } from './staff.js';
 
+const titleOf = ({ title }) => title;
+
 const PROMPT_NAMES = {
   notes: ({ staff, title }) => (staff ? `${noteName(staff.midi)}, ${CLEF_NAMES[staff.clef]}` : title),
   hand: ({ title, group }) => `${title}, ${group.toLowerCase()}`,
-  pairs: ({ title }) => title,
-  chords: ({ title }) => title,
+  riffs: titleOf,
+  pairs: titleOf,
+  chords: titleOf,
 };
 
 export const seconds = (ms) => `${(ms / 1000).toFixed(1).replace('.', ',')} s`;

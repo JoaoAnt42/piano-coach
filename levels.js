@@ -11,6 +11,11 @@ const LEFT_HAND_RANGE = [48, 59];
 const RIGHT_HAND_RANGE = [60, 71];
 export const RIGHT_HAND_OCTAVE = 4;
 const HIDING_INTERVALS = [12, 19];
+export const RIFFS = {
+  seven: { name: 'Seven Nation Army', notes: 'E E G E D C B'.split(' ') },
+  smoke: { name: 'Smoke on the Water', notes: 'B D E B D F E B D E D B'.split(' ') },
+  ode: { name: 'Hino da Alegria', notes: 'E E F G G F E D C C D E E D D'.split(' ') },
+};
 const CHORDS = [
   { name: 'C', letters: 'C E G' },
   { name: 'G', letters: 'G B D' },
@@ -129,17 +134,23 @@ const nextPair = ({ previous, random }) => {
   };
 };
 
-export const RIFFS = {};
-
-const nextRiffNote = () => ({
-  title: '',
-  answer: '',
-  detail: '',
-  group: null,
-  staff: null,
-  riff: { notes: [], index: 0 },
-  accepts: () => false,
-});
+const nextRiffNote = ({ previous, song }) => {
+  const { notes } = RIFFS[song];
+  const index = previous ? (previous.riff.index + 1) % notes.length : 0;
+  const letter = notes[index];
+  const before = notes.at(index - 1);
+  const repeated = previous !== null && letter === before;
+  return {
+    accepts: anyOctave(letter),
+    title: letter,
+    answer: letter,
+    detail: repeated ? 'solta e toca outra vez' : '',
+    group: index === 0 ? null : `${before} → ${letter}`,
+    staff: null,
+    again: repeated,
+    riff: { notes, index },
+  };
+};
 
 export const LEVELS = {
   notes: { next: nextNote },

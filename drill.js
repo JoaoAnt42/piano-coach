@@ -9,6 +9,8 @@ export function createDrill({ next, wrongFrames = WRONG_FRAMES }) {
   let target = next(null);
   let changeStartedAt = null;
   let accepted = 0;
+  let armed = false;
+  let lastNamedWasAsked = false;
   let wrong = { name: null, frames: 0 };
 
   const advance = (event, now) => {
@@ -17,8 +19,18 @@ export function createDrill({ next, wrongFrames = WRONG_FRAMES }) {
     target = next(target);
     changeStartedAt = now;
     accepted = 0;
+    armed = false;
     wrong = { name: null, frames: 0 };
     return event;
+  };
+
+  const updateArming = (name, asked, attack) => {
+    if (attack) {
+      armed = true;
+      accepted = 0;
+    }
+    if (name !== null && !asked && lastNamedWasAsked) armed = false;
+    if (name !== null) lastNamedWasAsked = asked;
   };
 
   const wrongKeyIn = (name) =>
@@ -29,8 +41,10 @@ export function createDrill({ next, wrongFrames = WRONG_FRAMES }) {
       return target;
     },
     events,
-    hear(name, now) {
-      accepted = target.accepts(name) ? accepted + 1 : 0;
+    hear(name, now, attack = false) {
+      const asked = target.accepts(name);
+      if (target.again) updateArming(name, asked, attack);
+      accepted = asked && (armed || !target.again) ? accepted + 1 : 0;
       if (accepted >= ACCEPT_FRAMES) {
         const ms = changeStartedAt === null ? null : now - changeStartedAt;
         return advance({ type: 'hit', prompt: target, ms }, now);
