@@ -45,29 +45,29 @@ const SCORE_TIE = 1e-9;
 
 const midiOf = (hz) => 69 + 12 * Math.log2(hz / 440);
 
-export function spectralPeaks(db, sampleRate, fftSize, { lowHz, highHz, rangeDb }) {
+export function spectralPeaks(db, sampleRate, fftSize, { lowHz, highHz, rangeDb, floor }) {
   const hzPerBin = sampleRate / fftSize;
   const first = Math.ceil(lowHz / hzPerBin);
   const last = Math.floor(highHz / hzPerBin);
-  let loudest = -Infinity;
-  for (let i = first; i <= last; i++) loudest = Math.max(loudest, db[i]);
-  if (!Number.isFinite(loudest)) return [];
-
-  const peaks = [];
+  const found = [];
   for (let i = first; i <= last; i++) {
     const [left, mid, right] = [db[i - 1], db[i], db[i + 1]];
-    if (mid < loudest - rangeDb || mid <= left || mid < right) continue;
+    if (mid <= left || mid < right || (floor && mid < floor[i])) continue;
     const offset = (0.5 * (left - right)) / (left - 2 * mid + right);
-    peaks.push({ midi: midiOf((i + offset) * hzPerBin), amplitude: 10 ** ((mid - loudest) / 40) });
+    found.push({ midi: midiOf((i + offset) * hzPerBin), level: mid });
   }
-  return peaks;
+  const loudest = found.reduce((max, { level }) => Math.max(max, level), -Infinity);
+  return found
+    .filter(({ level }) => level >= loudest - rangeDb)
+    .map(({ midi, level }) => ({ midi, amplitude: 10 ** ((level - loudest) / 40) }));
 }
 
-export function chromaFromSpectrum(db, sampleRate, fftSize) {
+export function chromaFromSpectrum(db, sampleRate, fftSize, floor) {
   const peaks = spectralPeaks(db, sampleRate, fftSize, {
     lowHz: LOWEST_HZ,
     highHz: HIGHEST_HZ,
     rangeDb: PEAK_RANGE_DB,
+    floor,
   });
   const chroma = new Array(12).fill(0);
   for (const { midi, amplitude } of peaks) {
@@ -101,11 +101,12 @@ const noteScore = (peaks, total, root) => {
 
 export const noteName = (midi) => `${PITCHES[midi % 12]}${Math.floor(midi / 12) - 1}`;
 
-export function matchNote(db, sampleRate, fftSize) {
+export function matchNote(db, sampleRate, fftSize, floor) {
   const peaks = spectralPeaks(db, sampleRate, fftSize, {
     lowHz: NOTE_LOWEST_HZ,
     highHz: NOTE_HIGHEST_HZ,
     rangeDb: NOTE_RANGE_DB,
+    floor,
   });
   const total = peaks.reduce((sum, peak) => sum + peak.amplitude, 0);
   if (!total) return null;

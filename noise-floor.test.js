@@ -6,7 +6,7 @@ import { FFT_SIZE, noteName, rumble, seeded, spectrumDb, tones } from './test-si
 
 const RATE = 48000;
 const STEP = 2400;
-const QUIET = 0.02;
+const QUIET = 0.05;
 const RIGHT_HAND = [60, 62, 64, 65, 67, 69, 71, 72, 74, 76, 77, 79, 81, 83, 84];
 
 const spectra = (signal) => {

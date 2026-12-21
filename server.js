@@ -14,7 +14,7 @@ export const PAGE_FILES = [
   'drill.js',
   'levels.js',
   'mic-source.js',
-  'noise-gate.js',
+  'noise-floor.js',
   'progress.js',
   'recorder.js',
   'report.js',

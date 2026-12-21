@@ -110,7 +110,7 @@ const RESULT_GUARD_MS = 800;
 const LISTENERS = {
   notes: matchNote,
   hand: matchNote,
-  chords: (db, sampleRate, fftSize) => matchChord(chromaFromSpectrum(db, sampleRate, fftSize)),
+  chords: (...frame) => matchChord(chromaFromSpectrum(...frame)),
 };
 
 const $ = (id) => document.getElementById(id);
@@ -212,7 +212,7 @@ const start = async (chosenSession) => {
   });
   showOpening('A medir o ruído. Fica em silêncio.');
 
-  const onFrame = ({ now, level: volume, gate, heard }) => {
+  const onFrame = ({ now, level: volume, heard }) => {
     if (mine !== attempt || !active) return;
     if (timeLeft(startedAt, now) === 0) {
       endSession(mine);
@@ -221,7 +221,7 @@ const start = async (chosenSession) => {
     if (heard) lastHeard = heard;
     $('heard').textContent = heard ?? '–';
     $('level').style.transform = `scaleX(${Math.min(1, Math.sqrt(volume) * 2)})`;
-    $('level').classList.toggle('open', volume >= gate);
+    $('level').classList.toggle('open', Boolean(heard));
 
     const event = drill.hear(heard, now);
     if (event) recorder?.record(event);

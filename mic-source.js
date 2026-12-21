@@ -1,4 +1,4 @@
-import { noiseGate } from './noise-gate.js';
+import { noiseFloor } from './noise-floor.js';
 
 const FFT_SIZE = 16384;
 const FRAME_MS = 50;
@@ -33,8 +33,9 @@ export async function createMicSource({ listen, onFrame }) {
   const spectrum = new Float32Array(analyser.frequencyBinCount);
   const wave = new Float32Array(2048);
   const startedAt = performance.now();
+  const windowMs = (FFT_SIZE / context.sampleRate) * 1000;
   const noise = [];
-  let gate = null;
+  let floor = null;
   let timer = null;
 
   const stop = () => {
@@ -45,15 +46,15 @@ export async function createMicSource({ listen, onFrame }) {
 
   return new Promise((resolve, reject) => {
     timer = setInterval(() => {
-      analyser.getFloatTimeDomainData(wave);
-      const level = Math.sqrt(wave.reduce((sum, x) => sum + x * x, 0) / wave.length);
       const now = performance.now();
+      analyser.getFloatFrequencyData(spectrum);
 
-      if (gate === null) {
-        noise.push(level);
-        if (now - startedAt < NOISE_SAMPLE_MS) return;
-        gate = noiseGate(noise);
-        if (gate === null) {
+      if (floor === null) {
+        if (now - startedAt < windowMs) return;
+        noise.push(spectrum.slice());
+        if (now - startedAt < windowMs + NOISE_SAMPLE_MS) return;
+        floor = noiseFloor(noise);
+        if (floor === null) {
           reject(new MutedMicrophoneError());
           stop().catch(() => {});
           return;
@@ -62,9 +63,10 @@ export async function createMicSource({ listen, onFrame }) {
         return;
       }
 
-      analyser.getFloatFrequencyData(spectrum);
-      const heard = level < gate ? null : (listen(spectrum, context.sampleRate, FFT_SIZE)?.name ?? null);
-      onFrame({ now, level, gate, heard });
+      analyser.getFloatTimeDomainData(wave);
+      const level = Math.sqrt(wave.reduce((sum, x) => sum + x * x, 0) / wave.length);
+      const heard = listen(spectrum, context.sampleRate, FFT_SIZE, floor)?.name ?? null;
+      onFrame({ now, level, heard });
     }, FRAME_MS);
   });
 }

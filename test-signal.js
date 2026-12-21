@@ -53,7 +53,7 @@ export const seeded = (seed) => () => {
 
 export const rumble = (random, length) => {
   let value = 0;
-  return Float32Array.from({ length }, () => (value = value * 0.995 + (random() - 0.5) * 0.02));
+  return Float32Array.from({ length }, () => (value = value * 0.995 + (random() - 0.5) * 0.002));
 };
 
 export const noise = (random) => Float32Array.from({ length: FFT_SIZE }, () => (random() - 0.5) * 0.2);

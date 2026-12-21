@@ -53,7 +53,7 @@ npm test
 ## Files
 
 - `detector.js`: turns a spectrum into a note or a chord name
-- `noise-gate.js`: sets the noise gate and spots a muted microphone
+- `noise-floor.js`: measures the room's noise at each frequency and spots a muted microphone
 - `levels.js`: picks the next prompt for each level, and in level 1 favours the weak keys
 - `drill.js`: counts the frames that make a hit, times the answers, runs the 2-minute clock, builds the summary
 - `report.js`: writes the summary text
