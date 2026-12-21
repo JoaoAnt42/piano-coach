@@ -101,12 +101,20 @@ const harmonicsOf = (peaks, root) => {
   return { matched, penalty };
 };
 
-const loudness = (peaks) => [...peaks].reduce((sum, peak) => sum + peak.amplitude, 0);
+const loudness = (peaks) => peaks.reduce((sum, peak) => sum + peak.amplitude, 0);
 
-const noteScore = (peaks, total, root) => {
-  const { matched, penalty } = harmonicsOf(peaks, root);
-  return matched.length >= MIN_MATCHED_HARMONICS ? loudness(matched) / total - penalty : 0;
+const possibleKeys = (peaks, total) => {
+  const keys = [];
+  for (let midi = LOWEST_NOTE; midi <= HIGHEST_NOTE; midi++) {
+    const { matched, penalty } = harmonicsOf(peaks, midi);
+    if (matched.length < MIN_MATCHED_HARMONICS) continue;
+    keys.push({ midi, matched, penalty, score: loudness(matched) / total - penalty });
+  }
+  return keys;
 };
+
+const bestKey = (keys) =>
+  keys.reduce((best, key) => (!best || key.score > best.score - SCORE_TIE ? key : best), null);
 
 const isOvertoneOf = (low, high) =>
   Array.from({ length: NOTE_HARMONICS - 1 }, (_, i) => low + 12 * Math.log2(i + 2)).some(
@@ -123,37 +131,24 @@ const notePeaks = (db, sampleRate, fftSize, floor) =>
     floor,
   });
 
-const bestNote = (peaks, total) => {
-  let best = null;
-  for (let midi = LOWEST_NOTE; midi <= HIGHEST_NOTE; midi++) {
-    const score = noteScore(peaks, total, midi);
-    if (!best || score > best.score - SCORE_TIE) best = { name: noteName(midi), midi, score };
-  }
-  return best;
-};
-
 export function matchNote(db, sampleRate, fftSize, floor) {
   const peaks = notePeaks(db, sampleRate, fftSize, floor);
-  if (!peaks.length) return null;
-  const best = bestNote(peaks, loudness(peaks));
-  return best.score >= MIN_NOTE_SCORE ? best : null;
+  const best = bestKey(possibleKeys(peaks, loudness(peaks)));
+  return best?.score >= MIN_NOTE_SCORE ? { name: noteName(best.midi), midi: best.midi, score: best.score } : null;
 }
 
 export function matchPair(db, sampleRate, fftSize, floor) {
   const peaks = notePeaks(db, sampleRate, fftSize, floor);
-  if (!peaks.length) return null;
   const total = loudness(peaks);
-  let best = bestNote(peaks, total);
-  const keys = [];
-  for (let midi = LOWEST_NOTE; midi <= HIGHEST_NOTE; midi++) {
-    const key = { midi, ...harmonicsOf(peaks, midi) };
-    if (key.matched.length >= MIN_MATCHED_HARMONICS) keys.push(key);
-  }
+  const keys = possibleKeys(peaks, total);
+  const alone = bestKey(keys);
+  if (!alone) return null;
+  let best = { name: noteName(alone.midi), score: alone.score };
   for (const low of keys) {
     for (const high of keys) {
       if (high.midi <= low.midi || isOvertoneOf(low.midi, high.midi)) continue;
-      const explained = loudness(new Set([...low.matched, ...high.matched])) / total;
-      const score = explained - low.penalty - high.penalty - SECOND_KEY_COST;
+      const added = loudness(high.matched.filter((peak) => !low.matched.includes(peak))) / total;
+      const score = low.score + added - high.penalty - SECOND_KEY_COST;
       if (score > best.score - SCORE_TIE) best = { name: `${noteName(low.midi)}+${noteName(high.midi)}`, score };
     }
   }
@@ -171,4 +166,3 @@ export function matchChord(chroma) {
   const complete = best.tones.every((tone) => chroma[tone] >= peak * MIN_TONE_SHARE);
   return complete && best.score >= MIN_SCORE ? { name: best.name, score: best.score } : null;
 }
-

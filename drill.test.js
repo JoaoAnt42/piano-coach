@@ -230,3 +230,18 @@ test('AC3 counts frames of the wrong key even when the other key changes, and st
   assert.deepEqual(restarted.filter(Boolean), []);
   assert.deepEqual(other.hear(x, 400), { type: 'misheard', prompt: other.target, heard: x });
 });
+
+test('AC3 starts counting again when one wrong key gives way to another', () => {
+  const drill = pairDrill();
+  const prompt = drill.target;
+  const [x, y] = [`${strangerTo(prompt)}4`, `${strangerTo(prompt)}5`];
+  const events = [x, x, y, y, y, y].map((name, i) => drill.hear(name, i * 50));
+  assert.deepEqual(events, [null, null, null, null, null, { type: 'misheard', prompt, heard: y }]);
+});
+
+test('AC7 waits for eight frames before showing a wrong key, so a fading key is not shown', () => {
+  const drill = createDrill({ next: () => LEVELS.pairs.next({ previous: null, random: () => 0 }) });
+  const x = `${strangerTo(drill.target)}4`;
+  assert.deepEqual(hold(drill, x, 0, 7), []);
+  assert.equal(hold(drill, x, 350, 1)[0]?.type, 'misheard');
+});

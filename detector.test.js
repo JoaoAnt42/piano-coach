@@ -75,3 +75,23 @@ test('AC9 names two keys on the same side of middle C as those two keys', () => 
   assert.equal(heardPair([60, 62]), 'C4+D4');
   assert.equal(heardPair([48, 52]), 'C3+E3');
 });
+
+test('names only the lower key when the higher one is among its overtones', () => {
+  assert.equal(heardPair([48, 60]), 'C3');
+  assert.equal(heardPair([48, 67]), 'C3');
+});
+
+test('AC8 hears no pair in noise', () => {
+  for (const seed of [1, 2, 3]) {
+    assert.equal(matchPair(spectrumDb(noise(seeded(seed))), 48000, FFT_SIZE), null, `seed ${seed}`);
+  }
+});
+
+test('does not count a key that is barely brushed', () => {
+  const heardOver = (loud, faint) => {
+    const brushed = tones([faint]);
+    return matchPair(spectrumDb(tones([loud]).map((x, i) => x + brushed[i] * 0.1)), 48000, FFT_SIZE)?.name;
+  };
+  assert.equal(heardOver(57, 60), 'A3');
+  assert.equal(heardOver(59, 69), 'B3');
+});
