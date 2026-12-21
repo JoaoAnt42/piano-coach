@@ -224,3 +224,9 @@ test('AC4 level 1 never repeats the previous letter, whatever the weights', () =
     assert.ok(new Set(letters).size > 1);
   }
 });
+
+test('AC4 level 1 gives each key exactly its share of the odds', () => {
+  const weights = new Map([['A', 6]]);
+  const pickAt = (share) => LEVELS.notes.next({ previous: null, random: () => share, view: 'letter', weights }).title;
+  assert.deepEqual([0, 0.49, 0.5, 0.99].map(pickAt), ['A', 'A', 'B', 'G']);
+});

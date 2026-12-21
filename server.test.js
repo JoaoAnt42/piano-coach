@@ -260,3 +260,12 @@ test('AC11 carries on without a history when the database cannot be opened', (t)
   assert.equal(openOrNull(join(fileURLToPath(import.meta.url), 'history.db')), null);
   assert.equal(console.error.mock.callCount(), 1);
 });
+
+test('AC8 reads a body of exactly 10 KB', async (t) => {
+  const history = fakeHistory();
+  const port = await start(t, { history, root: ROOT });
+  const body = JSON.stringify(answer).padEnd(10 * 1024);
+  assert.equal((await post(port, body)).status, 204);
+  assert.equal((await post(port, `${body} `)).status, 413);
+  assert.equal(history.saved.length, 1);
+});
